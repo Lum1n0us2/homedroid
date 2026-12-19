@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit
 
 /** An explicitly armed camera foreground service. All hardware access runs on one looper. */
 class CameraService : Service() {
+    private val localized get() = AppLocale.wrap(this, Config(this).language)
     companion object {
         @Volatile var instance: CameraService? = null
             private set
@@ -127,11 +128,11 @@ class CameraService : Service() {
         }
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "IPCam", NotificationManager.IMPORTANCE_LOW).apply {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, localized.getString(R.string.camera_ipcam), NotificationManager.IMPORTANCE_LOW).apply {
                 setSound(null, null)
                 enableVibration(false)
             })
-            val notification = notification("Camera ready for remote controls")
+            val notification = notification(localized.getString(R.string.camera_camera_ready_for_remote_controls))
             if (Build.VERSION.SDK_INT >= 30) startForeground(2, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(2, notification)
             wakeLock = getSystemService(PowerManager::class.java)
@@ -160,9 +161,9 @@ class CameraService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 0, Intent(this, CameraService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Homedroid IPCam").setContentText(text).setContentIntent(open)
+            .setContentTitle(localized.getString(R.string.camera_homedroid_ipcam)).setContentText(text).setContentIntent(open)
             .setOngoing(true).setOnlyAlertOnce(true)
-            .addAction(Notification.Action.Builder(null, "Stop IPCam", stop).build()).build()
+            .addAction(Notification.Action.Builder(null, localized.getString(R.string.camera_stop_ipcam), stop).build()).build()
     }
 
     private fun notifyState(text: String) = getSystemService(NotificationManager::class.java).notify(2, notification(text))
@@ -218,9 +219,9 @@ class CameraService : Service() {
                     }
                     "microphone/start" -> {
                         microphone.start(body.optBoolean("record"))
-                        notifyState("IPCam microphone active")
+                        notifyState(localized.getString(R.string.camera_ipcam_microphone_active))
                     }
-                    "microphone/stop" -> { microphone.stop(); notifyState(if (recording) "Recording video" else "IPCam ready") }
+                    "microphone/stop" -> { microphone.stop(); notifyState(if (recording) localized.getString(R.string.camera_recording_video) else localized.getString(R.string.camera_ipcam_ready)) }
                     "stop" -> { finishRecording(); cleanup() }
                     "live/start" -> {
                         val id = body.getString("id")
@@ -257,7 +258,7 @@ class CameraService : Service() {
                                 try { manager.setTorchMode(id, true); torchId = id }
                                 catch (e: Exception) { CameraOwnership.release(this); throw e }
                             }
-                            notifyState(if (torchId == null) "Camera ready for remote controls" else "Camera $id torch on")
+                            notifyState(if (torchId == null) localized.getString(R.string.camera_camera_ready_for_remote_controls) else localized.getString(R.string.camera_camera_torch_on, id))
                         }
                     }
                     else -> throw IllegalArgumentException("Unknown camera action")
@@ -369,7 +370,7 @@ class CameraService : Service() {
                 surfaces += previewReader!!.surface
             }
             surfaces += surface
-            notifyState(if (video) "Starting video on camera $id" else "Taking photo on camera $id")
+            notifyState(if (video) localized.getString(R.string.camera_starting_video_on_camera, id) else localized.getString(R.string.camera_taking_photo_on_camera, id))
             manager.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
                     if (generation != token || closing) { camera.close(); return }
@@ -395,7 +396,7 @@ class CameraService : Service() {
                                         recorder!!.start()
                                         recording = true
                                         busy = false
-                                        notifyState("Recording video on camera $id")
+                                        notifyState(localized.getString(R.string.camera_recording_video_on_camera, id))
                                         checkRecordingSpace(token)
                                     } else {
                                         var captured = false
@@ -512,7 +513,7 @@ class CameraService : Service() {
         recording = false
         busy = false
         liveActive = false
-        if (!closing) notifyState(if (microphone.running) "IPCam microphone active" else "Camera ready for remote controls")
+        if (!closing) notifyState(if (microphone.running) localized.getString(R.string.camera_ipcam_microphone_active) else localized.getString(R.string.camera_camera_ready_for_remote_controls))
         // A photo or video interrupted the live view: bring it back once the camera is free.
         if (!closing && (liveWanted != null || monitorWanted != null)) handler.post {
             runCatching { resumeLive() }.onFailure { fail(it.message ?: "Camera could not resume") }
@@ -593,7 +594,7 @@ class CameraService : Service() {
                 ((characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0) + options.rotation) % 360) { fail(it) }
         }
         val surfaces = listOfNotNull(reader.surface, motionRecorder?.surface)
-        notifyState(if (monitorWanted == id) "Continuous monitoring on camera $id" else "Live view on camera $id")
+        notifyState(if (monitorWanted == id) localized.getString(R.string.camera_continuous_monitoring_on_camera, id) else localized.getString(R.string.camera_live_view_on_camera, id))
         manager.openCamera(id, object : CameraDevice.StateCallback() {
             override fun onOpened(camera: CameraDevice) {
                 if (generation != token || closing) { camera.close(); return }

@@ -53,8 +53,6 @@ class AppsActivity : MobileActivity() {
     }
 
     companion object {
-        private const val CLEAR_TEXT =
-            "Its settings, accounts and database are deleted and it starts like a fresh install."
         private const val SHA1_LENGTH = 40
         private const val PICK_PLUGIN_JAR = 76
 
@@ -95,27 +93,27 @@ class AppsActivity : MobileActivity() {
 
         val page = design.page(AppsActivity::class.java, getString(R.string.nav_apps), " ")
         subtitle = page.findViewWithTag("subtitle")
-        design.topAction(Icon.Refresh, "Check for updates") { checkUpdates() }
-        design.topAction(Icon.Logs, "Installation activity") { activitySheet() }
+        design.topAction(Icon.Refresh, getString(R.string.library_check_for_updates)) { checkUpdates() }
+        design.topAction(Icon.Logs, getString(R.string.library_installation_activity)) { activitySheet() }
 
-        job = design.banner(Tone.Primary, Icon.Download, "", "", "View activity") { errorSeen = Jobs.error; activitySheet() }
+        job = design.banner(Tone.Primary, Icon.Download, "", "", getString(R.string.library_view_activity)) { errorSeen = Jobs.error; activitySheet() }
         job.body.apply { typeface = Typeface.MONOSPACE; textSize = 12f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         jobProgress = LinearProgress(this, p.alpha(p.onPrimaryContainer, 0.2f), p.onPrimaryContainer)
         job.view.addView(jobProgress, 1, design.lp(top = Space.MD, bottom = Space.XS))
         job.view.visibility = View.GONE
         page.addView(job.view)
 
-        updateAllBanner = design.banner(Tone.Primary, Icon.Download, "", "", "Update all") { confirmUpdateAll() }
+        updateAllBanner = design.banner(Tone.Primary, Icon.Download, "", "", getString(R.string.library_update_all)) { confirmUpdateAll() }
         updateAllBanner.view.visibility = View.GONE
         page.addView(updateAllBanner.view)
 
         val modules = design.group(page)
-        modules.item(design.listRow(Icon.Tune, "Modules & connections", "SSH, web hosting, tunnels, camera and AI") {
+        modules.item(design.listRow(Icon.Tune, getString(R.string.library_modules_connections), getString(R.string.library_ssh_web_hosting_tunnels_camera_and_ai)) {
             DashboardActivity.open(this, "modules")
         }.view)
 
-        page.addView(design.header("Library"))
-        val seg = design.segmented(listOf("All", "Installed", "Available"), 0) { filter = it; refresh() }
+        page.addView(design.header(getString(R.string.library_library)))
+        val seg = design.segmented(listOf(getString(R.string.library_all), getString(R.string.library_installed), getString(R.string.library_available)), 0) { filter = it; refresh() }
         page.addView(seg.view, design.lp(bottom = Space.MD))
         val search = SearchView(this).apply {
             isIconifiedByDefault = false
@@ -132,8 +130,8 @@ class AppsActivity : MobileActivity() {
         page.addView(search)
         noMatches = design.text(getString(R.string.apps_no_matches), TypeStyle.BodyMedium).apply { visibility = View.GONE }
         page.addView(noMatches)
-        emptyInstalled = design.state(Icon.Apps, "No apps installed yet", "Pick one from the library to get started. Installs run in the background.",
-            "Show all apps") { seg.select(0, notify = true) }
+        emptyInstalled = design.state(Icon.Apps, getString(R.string.library_no_apps_installed_yet), getString(R.string.library_pick_one_from_the_library_to_get),
+            getString(R.string.library_show_all_apps)) { seg.select(0, notify = true) }
         page.addView(emptyInstalled)
         apps.catalog.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).forEachIndexed { i, app -> page.addView(card(app, i)) }
         if (savedInstanceState == null) design.enter(page)
@@ -170,7 +168,7 @@ class AppsActivity : MobileActivity() {
         }, design.lp(design.dp(40), design.dp(40), end = Space.SM))
         val words = design.column()
         words.addView(design.text(app.name, TypeStyle.TitleMedium).apply { if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true })
-        words.addView(design.text("Port ${app.port} · ${app.size}", TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
+        words.addView(design.text(getString(R.string.library_port, app.port, app.size), TypeStyle.BodySmall, p.onSurfaceVariant), design.lp(top = 2))
         head.addView(words, design.lp(0, -2, 1f))
         val pill = design.pill()
         head.addView(pill.view, design.lp(-2, -2, start = Space.SM))
@@ -188,14 +186,28 @@ class AppsActivity : MobileActivity() {
             "ytptube" -> getString(R.string.apps_ytptube_description)
             "opencode" -> getString(R.string.apps_opencode_description)
             "brightbean" -> getString(R.string.apps_brightbean_description)
-            else -> appDescription(app).substringBefore(". ").let { if (it.endsWith('.')) it else "$it." }
+            "jellyfin" -> getString(R.string.apps_jellyfin_description)
+            "qbittorrent" -> getString(R.string.apps_qbittorrent_description)
+            "aria2" -> getString(R.string.apps_aria2_description)
+            "prowlarr" -> getString(R.string.apps_prowlarr_description)
+            "radarr" -> getString(R.string.apps_radarr_description)
+            "sonarr" -> getString(R.string.apps_sonarr_description)
+            "seerr" -> getString(R.string.apps_seerr_description)
+            "homeassistant" -> getString(R.string.apps_homeassistant_description)
+            "immich" -> getString(R.string.apps_immich_description)
+            "adguard" -> getString(R.string.apps_adguard_description)
+            "stalwart" -> getString(R.string.apps_stalwart_description)
+            "syncthing" -> getString(R.string.apps_syncthing_description)
+            "vaultwarden" -> getString(R.string.apps_vaultwarden_description)
+            "audiobookshelf" -> getString(R.string.module_audiobookshelf_description)
+            else -> app.description
         }
         box.addView(design.text(description, TypeStyle.BodyMedium, p.onSurfaceVariant),
             design.lp(top = Space.SM))
         ModuleResources.of(this, app.id)?.let { resources ->
-            box.addView(design.text(resources.summary, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
+            box.addView(design.text(getString(R.string.extra_memory_cpu, displayLabel(resources.ram), displayLabel(resources.cpu)), TypeStyle.BodySmall, p.onSurfaceVariant).apply {
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-                tooltipText = resources.summary
+                tooltipText = getString(R.string.extra_memory_cpu, displayLabel(resources.ram), displayLabel(resources.cpu))
             }, design.lp(top = Space.XS))
         }
         val startsAfter = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).apply { visibility = View.GONE }
@@ -214,7 +226,7 @@ class AppsActivity : MobileActivity() {
             val r = design.row().apply { minimumHeight = design.dp(48) }
             r.addView(design.icon(Icon.Folder, p.onSurfaceVariant, 18), design.lp(design.dp(18), design.dp(18), end = Space.SM))
             storage = design.text("", TypeStyle.BodySmall, p.onSurfaceVariant).also { r.addView(it, design.lp(0, -2, 1f)) }
-            r.addView(design.button("Change", ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = "Change where ${app.name} keeps its ${storageLabel(app)?.lowercase()}" })
+            r.addView(design.button(getString(R.string.library_change), ButtonKind.Text) { chooseStorage(app) }.apply { contentDescription = getString(R.string.library_change_where_keeps_its, app.name, storageLabel(app)?.lowercase()) })
             storageRow = r
             box.addView(r, design.lp(top = Space.XS))
         }
@@ -232,21 +244,21 @@ class AppsActivity : MobileActivity() {
         box.addView(setupRow, design.lp(top = Space.SM))
 
         val actions = design.row()
-        val install = design.button("Install", ButtonKind.Filled, compact = true) {
+        val install = design.button(getString(R.string.library_install), ButtonKind.Filled, compact = true) {
             design.haptic(box, Haptic.Confirm)
             ServerService.install(this, app)
-            design.snackbar("Installing ${app.name}. You can leave this screen.")
+            design.snackbar(getString(R.string.library_installing_you_can_leave_this_screen, app.name))
         }
-        val open = design.button("Open", ButtonKind.Filled, compact = true) {
+        val open = design.button(getString(R.string.library_open), ButtonKind.Filled, compact = true) {
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:${app.port}"))) }
-                .onFailure { design.snackbar("Install a browser to open ${app.name}") }
+                .onFailure { design.snackbar(getString(R.string.library_install_a_browser_to_open, app.name)) }
         }
         val setupLogin = design.button(getString(R.string.apps_setup_login), ButtonKind.Filled, compact = true) {
             setupLoginSheet(app)
         }
-        val turnOn = design.button("Turn on", ButtonKind.Filled, compact = true) { setDisabled(app, false) }
-        val update = design.button("Update", ButtonKind.Tonal, compact = true) { confirmUpdate(app) }
-        val manage = design.button("Manage", ButtonKind.Outlined, compact = true) { manageSheet(app) }
+        val turnOn = design.button(getString(R.string.settings_turn_on), ButtonKind.Filled, compact = true) { setDisabled(app, false) }
+        val update = design.button(getString(R.string.library_update), ButtonKind.Tonal, compact = true) { confirmUpdate(app) }
+        val manage = design.button(getString(R.string.library_manage), ButtonKind.Outlined, compact = true) { manageSheet(app) }
         for (b in listOf(install, open, setupLogin, turnOn, update, manage)) {
             actions.addView(b, design.lp(0, -2, 1f, start = Space.XXS, end = Space.XXS))
         }
@@ -281,14 +293,14 @@ class AppsActivity : MobileActivity() {
             val upd = if (installed) AppUpdates.statusFor(this, apps, alpine, app) else null
             if (installed && upd?.eligible == true) eligible += app
             when {
-                mine -> c.pill.set(Jobs.title.orEmpty().substringBefore(' '), Tone.Primary)
-                !installed -> c.pill.set("Available", Tone.Neutral)
-                off -> c.pill.set("Off", Tone.Neutral)
-                d == null -> c.pill.set("Installed", Tone.Neutral)
-                d.state == Supervisor.State.RUNNING -> c.pill.set("Running", Tone.Success)
-                d.state == Supervisor.State.STARTING -> c.pill.set("Starting", Tone.Primary)
-                d.state == Supervisor.State.STOPPED -> c.pill.set("Stopped", Tone.Neutral)
-                else -> c.pill.set("Needs attention", Tone.Error)
+                mine -> c.pill.set(displayLabel(Jobs.title.orEmpty().substringBefore(' ')), Tone.Primary)
+                !installed -> c.pill.set(getString(R.string.library_available), Tone.Neutral)
+                off -> c.pill.set(getString(R.string.macro_off), Tone.Neutral)
+                d == null -> c.pill.set(getString(R.string.library_installed), Tone.Neutral)
+                d.state == Supervisor.State.RUNNING -> c.pill.set(getString(R.string.state_running), Tone.Success)
+                d.state == Supervisor.State.STARTING -> c.pill.set(getString(R.string.state_starting), Tone.Primary)
+                d.state == Supervisor.State.STOPPED -> c.pill.set(getString(R.string.state_stopped), Tone.Neutral)
+                else -> c.pill.set(getString(R.string.home_needs_attention), Tone.Error)
             }
             c.progress.setVisibleIfChanged(mine)
             // A crash loop is useless without its reason; some apps print something worth showing (a first password).
@@ -296,7 +308,7 @@ class AppsActivity : MobileActivity() {
             val suppressEulaNotice = app.id == "minecraft" && installed && MinecraftCore.isEulaAccepted(alpine.root, storageDir)
             val problem = if (installed && !off && d?.state == Supervisor.State.BACKOFF) lastError(d) else ""
             val updateWarn = if (installed && upd?.status == AppUpdatesCore.STATUS_ERROR) {
-                "Couldn't check for updates: ${upd.error ?: "check failed"}"
+                getString(R.string.library_couldn_t_check_for_updates, upd.error ?: getString(R.string.extra_check_failed))
             } else ""
             val note = if (installed && d != null && !suppressEulaNotice) notice(app, d) else ""
             val message = listOf(problem, updateWarn, note).filter { it.isNotEmpty() }.joinToString("\n")
@@ -320,7 +332,7 @@ class AppsActivity : MobileActivity() {
                 .mapNotNull { id -> apps.catalog.firstOrNull { it.id == id }?.name } else emptyList()
             c.startsAfter.setTextIfChanged(if (waitsFor.isEmpty()) "" else getString(R.string.apps_starts_after, waitsFor.joinToString(", ")))
             c.startsAfter.setVisibleIfChanged(waitsFor.isNotEmpty())
-            c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: "inside the app"))
+            c.storage?.setTextIfChanged("${storageLabel(app)}: " + (cfg.storageDir(app) ?: getString(R.string.library_inside_the_app_alt)))
 
             val loginPending = installed && !off && d?.state == Supervisor.State.RUNNING &&
                 AppAuth.statusFor(apps, app)?.pending == true
@@ -335,14 +347,14 @@ class AppsActivity : MobileActivity() {
             c.installed = installed
         }
         applyFilter()
-        val checkingSuffix = if (AppUpdates.checking) " · Checking for updates…" else ""
-        subtitle?.setTextIfChanged("$installedCount installed · ${cards.size} in the library$checkingSuffix")
+        val checkingSuffix = if (AppUpdates.checking) getString(R.string.library_checking_for_updates_alt_alt) else ""
+        subtitle?.setTextIfChanged(getString(R.string.library_installed_in_the_library, installedCount, cards.size, checkingSuffix))
 
         if (!busy && eligible.isNotEmpty()) {
             updateAllBanner.set(
                 Tone.Primary,
                 Icon.Download,
-                "${eligible.size} app update${if (eligible.size == 1) "" else "s"} available",
+                if (eligible.size == 1) getString(R.string.library_app_update_available, eligible.size) else getString(R.string.library_app_updates_available, eligible.size),
                 eligible.joinToString { it.name },
             )
             updateAllBanner.view.setVisibleIfChanged(true)
@@ -351,7 +363,7 @@ class AppsActivity : MobileActivity() {
         }
 
         // The current (or last failed) job.
-        val title = Jobs.title
+        val title = Jobs.title?.let { it.replaceFirst(it.substringBefore(' '), displayLabel(it.substringBefore(' '))) }
         val error = Jobs.error
         val last = Jobs.log.tail(1).firstOrNull()?.takeUnless { it.startsWith("──") }
         when {
@@ -359,13 +371,13 @@ class AppsActivity : MobileActivity() {
                 // A download or package install that reports how far it is shows a determinate bar and
                 // "Downloading AdGuard Home · 12.4 MB / 31.0 MB"; anything else keeps the indeterminate bar and the last log line.
                 val progress = Jobs.progress
-                job.set(Tone.Primary, Icon.Download, "$title…", progress?.let(::progressText) ?: last ?: "Starting…")
+                job.set(Tone.Primary, Icon.Download, "$title…", progress?.let(::progressText) ?: last ?: getString(R.string.settings_starting))
                 jobProgress.fraction = progress?.fraction
                 jobProgress.setVisibleIfChanged(true)
                 job.view.setVisibleIfChanged(true)
             }
             !busy && error != null && error != errorSeen && title != null -> {
-                job.set(Tone.Error, Icon.Alert, "$title didn't finish", error)
+                job.set(Tone.Error, Icon.Alert, getString(R.string.library_didn_t_finish, title), error)
                 jobProgress.setVisibleIfChanged(false)
                 job.view.setVisibleIfChanged(true)
             }
@@ -395,7 +407,7 @@ class AppsActivity : MobileActivity() {
     private fun setDisabled(app: AppDef, off: Boolean) {
         cfg.setDisabled(app.id, off)
         if (ServerService.running) ServerService.reconcile(this)
-        design.snackbar(if (off) "${app.name} is off. It stays installed." else "Turning ${app.name} on…")
+        design.snackbar(if (off) getString(R.string.library_is_off_it_stays_installed, app.name) else getString(R.string.library_turning_on, app.name))
         refresh()
     }
 
@@ -405,27 +417,27 @@ class AppsActivity : MobileActivity() {
             c.updateVisualKey = status
             when (status) {
                 AppUpdatesCore.STATUS_OUTDATED -> {
-                    c.update.setTextIfChanged("Update")
+                    c.update.setTextIfChanged(getString(R.string.library_update))
                     c.update.icon = Icon.Refresh
                     c.update.paint(p.primaryContainer, p.onPrimaryContainer)
                 }
                 AppUpdatesCore.STATUS_CURRENT -> {
-                    c.update.setTextIfChanged("Up to date")
+                    c.update.setTextIfChanged(getString(R.string.library_up_to_date))
                     c.update.icon = Icon.Check
                     c.update.paint(ButtonKind.Outlined)
                 }
                 AppUpdatesCore.STATUS_CHECKING -> {
-                    c.update.setTextIfChanged("Checking…")
+                    c.update.setTextIfChanged(getString(R.string.library_checking))
                     c.update.icon = null
                     c.update.paint(ButtonKind.Outlined)
                 }
                 AppUpdatesCore.STATUS_ERROR -> {
-                    c.update.setTextIfChanged("Update")
+                    c.update.setTextIfChanged(getString(R.string.library_update))
                     c.update.icon = Icon.Warning
                     c.update.paint(p.warningContainer, p.onWarningContainer)
                 }
                 else -> {
-                    c.update.setTextIfChanged("Update")
+                    c.update.setTextIfChanged(getString(R.string.library_update))
                     c.update.icon = null
                     c.update.paint(ButtonKind.Tonal)
                 }
@@ -435,11 +447,11 @@ class AppsActivity : MobileActivity() {
         if (c.update.isEnabled != enabled) c.update.isEnabled = enabled
         val tip = when (status) {
             AppUpdatesCore.STATUS_OUTDATED -> listOfNotNull(upd?.installedVersion, upd?.availableVersion)
-                .joinToString(" → ").ifEmpty { "Update available" }
-            AppUpdatesCore.STATUS_CURRENT -> upd?.installedVersion?.let { "Up to date ($it)" } ?: "Up to date"
-            AppUpdatesCore.STATUS_CHECKING -> "Checking for updates"
-            AppUpdatesCore.STATUS_ERROR -> "Couldn't check for updates: ${upd?.error ?: "check failed"}. Tap to update anyway."
-            else -> "Update ${app.name}"
+                .joinToString(" → ").ifEmpty { getString(R.string.library_update_available) }
+            AppUpdatesCore.STATUS_CURRENT -> upd?.installedVersion?.let { getString(R.string.library_up_to_date_alt, it) } ?: getString(R.string.library_up_to_date)
+            AppUpdatesCore.STATUS_CHECKING -> getString(R.string.library_checking_for_updates_alt)
+            AppUpdatesCore.STATUS_ERROR -> getString(R.string.library_couldn_t_check_for_updates_tap_to, upd?.error ?: getString(R.string.extra_check_failed))
+            else -> getString(R.string.library_update_alt_alt, app.name)
         }
         if (c.update.tooltipText != tip) c.update.tooltipText = tip
         if (c.update.contentDescription != tip) c.update.contentDescription = tip
@@ -447,11 +459,11 @@ class AppsActivity : MobileActivity() {
 
     private fun checkUpdates() {
         if (Jobs.running) {
-            design.snackbar("Wait for the current job to finish")
+            design.snackbar(getString(R.string.library_wait_for_the_current_job_to_finish))
             return
         }
         val started = AppUpdates.maybeCheckAsync(this, force = true)
-        design.snackbar(if (started) "Checking for updates…" else "Install an app first")
+        design.snackbar(if (started) getString(R.string.library_checking_for_updates) else getString(R.string.library_install_an_app_first))
         refresh()
     }
 
@@ -485,25 +497,22 @@ class AppsActivity : MobileActivity() {
         if (eligible.isEmpty()) return
         if (confirmAlpineMove(eligible) {
             ServerService.updateAll(this, eligible.map { it.id })
-            design.snackbar("Updating ${eligible.size} app${if (eligible.size == 1) "" else "s"}…")
+            design.snackbar(if (eligible.size == 1) getString(R.string.library_updating_app, eligible.size) else getString(R.string.library_updating_apps, eligible.size))
             refresh()
         }) return
         design.confirm(
-            "Update ${eligible.size} app${if (eligible.size == 1) "" else "s"}?",
-            "Updates one by one: ${eligible.joinToString { it.name }}. Settings and data are kept; apps restart when done.",
-            "Update all",
+            if (eligible.size == 1) getString(R.string.library_update_app, eligible.size) else getString(R.string.library_update_apps, eligible.size),
+            getString(R.string.library_updates_one_by_one_settings_and_data, eligible.joinToString { it.name }),
+            getString(R.string.library_update_all),
         ) {
             ServerService.updateAll(this, eligible.map { it.id })
-            design.snackbar("Updating ${eligible.size} app${if (eligible.size == 1) "" else "s"}…")
+            design.snackbar(if (eligible.size == 1) getString(R.string.library_updating_app, eligible.size) else getString(R.string.library_updating_apps, eligible.size))
             refresh()
         }
     }
 
-    private fun appDescription(app: AppDef): String =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_description) else app.description
-
     private fun storageLabel(app: AppDef): String? =
-        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel
+        if (app.id == "audiobookshelf") getString(R.string.module_audiobookshelf_library) else app.storageLabel?.let { displayLabel(it) }
 
     private fun setupLoginSheet(app: AppDef) {
         val s = design.sheet(
@@ -613,18 +622,18 @@ class AppsActivity : MobileActivity() {
     private fun confirmUpdate(app: AppDef) {
         if (confirmAlpineMove(listOf(app)) {
             ServerService.update(this, app)
-            design.snackbar("Updating ${app.name}…")
+            design.snackbar(getString(R.string.library_updating, app.name))
         }) return
-        design.confirm("Update ${app.name}?", "Downloads the newest version. Its settings and data are kept; it restarts when the update is done.",
-            "Update") {
+        design.confirm(getString(R.string.library_update_alt, app.name), getString(R.string.library_downloads_the_newest_version_its_settings_and),
+            getString(R.string.library_update)) {
             ServerService.update(this, app)
-            design.snackbar("Updating ${app.name}…")
+            design.snackbar(getString(R.string.library_updating, app.name))
         }
     }
 
     /** Less frequent and destructive actions for an installed app. */
     private fun manageSheet(app: AppDef) {
-        val s = design.sheet(app.name, "Port ${app.port} · ${app.size}")
+        val s = design.sheet(app.name, getString(R.string.library_port, app.port, app.size))
         app.connection?.let { connection ->
             connection.password(alpine.root, apps.dataDir(app))?.let { password ->
                 s.body.addView(design.text(getString(R.string.apps_connection_details, app.port, connection.username, password), TypeStyle.BodyMedium).apply {
@@ -633,7 +642,7 @@ class AppsActivity : MobileActivity() {
             }
         }
         ModuleResources.of(this, app.id)?.let { resources ->
-            s.body.addView(design.text(resources.summary, TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
+            s.body.addView(design.text(getString(R.string.extra_memory_cpu, displayLabel(resources.ram), displayLabel(resources.cpu)), TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(bottom = Space.XS))
             val note = when (app.id) {
                 "audiobookshelf" -> getString(R.string.module_audiobookshelf_resources)
                 "mosquitto" -> getString(R.string.apps_mosquitto_resource_note)
@@ -647,6 +656,19 @@ class AppsActivity : MobileActivity() {
                 "ytptube" -> getString(R.string.apps_ytptube_resource_note)
                 "opencode" -> getString(R.string.apps_opencode_resource_note)
                 "brightbean" -> getString(R.string.apps_brightbean_resource_note)
+                "jellyfin" -> getString(R.string.apps_jellyfin_resource_note)
+                "qbittorrent" -> getString(R.string.apps_qbittorrent_resource_note)
+                "aria2" -> getString(R.string.apps_aria2_resource_note)
+                "prowlarr" -> getString(R.string.apps_prowlarr_resource_note)
+                "radarr" -> getString(R.string.apps_radarr_resource_note)
+                "sonarr" -> getString(R.string.apps_radarr_resource_note)
+                "seerr" -> getString(R.string.apps_seerr_resource_note)
+                "homeassistant" -> getString(R.string.apps_homeassistant_resource_note)
+                "immich" -> getString(R.string.apps_immich_resource_note)
+                "adguard" -> getString(R.string.apps_adguard_resource_note)
+                "stalwart" -> getString(R.string.apps_stalwart_resource_note)
+                "syncthing" -> getString(R.string.apps_syncthing_resource_note)
+                "vaultwarden" -> getString(R.string.apps_vaultwarden_resource_note)
                 else -> resources.note
             }
             if (note.isNotBlank()) s.body.addView(design.text(note, TypeStyle.BodySmall, p.onSurfaceVariant),
@@ -654,7 +676,7 @@ class AppsActivity : MobileActivity() {
         }
         val busy = Jobs.running
         val g = design.group(s.body)
-        val run = design.switchRow(Icon.Power, "Run this app", "When it's off, it stays installed but doesn't start", !cfg.isDisabled(app.id)) { on ->
+        val run = design.switchRow(Icon.Power, getString(R.string.library_run_this_app), getString(R.string.library_when_it_s_off_it_stays_installed), !cfg.isDisabled(app.id)) { on ->
             setDisabled(app, !on)
         }
         g.item(run.view)
@@ -732,34 +754,34 @@ class AppsActivity : MobileActivity() {
             val upd = AppUpdates.statusFor(this, apps, alpine, app)
             val (updTitle, updSub, updEnabled) = when (upd?.status) {
                 AppUpdatesCore.STATUS_OUTDATED -> Triple(
-                    "Update",
+                    getString(R.string.library_update),
                     listOfNotNull(upd.installedVersion, upd.availableVersion).joinToString(" → ")
-                        .ifEmpty { "Newer version available; data is kept" },
+                        .ifEmpty { getString(R.string.library_newer_version_available_data_is_kept) },
                     !busy,
                 )
                 AppUpdatesCore.STATUS_CURRENT -> Triple(
-                    "Up to date",
-                    upd.installedVersion?.let { "Version $it is installed" } ?: "Already on the newest version",
+                    getString(R.string.library_up_to_date),
+                    upd.installedVersion?.let { getString(R.string.library_version_is_installed, it) } ?: getString(R.string.library_already_on_the_newest_version),
                     false,
                 )
-                AppUpdatesCore.STATUS_CHECKING -> Triple("Checking for updates…", "Checking whether a newer version is available", false)
+                AppUpdatesCore.STATUS_CHECKING -> Triple(getString(R.string.library_checking_for_updates), getString(R.string.library_checking_whether_a_newer_version_is_available), false)
                 AppUpdatesCore.STATUS_ERROR -> Triple(
-                    "Update",
-                    "Check failed (${upd.error ?: "error"}); tap to update anyway",
+                    getString(R.string.library_update),
+                    getString(R.string.library_check_failed_tap_to_update_anyway, upd.error ?: getString(R.string.extra_error)),
                     !busy,
                 )
-                else -> Triple("Update", "Get the newest version; data is kept", !busy)
+                else -> Triple(getString(R.string.library_update), getString(R.string.library_get_the_newest_version_data_is_kept), !busy)
             }
             g.item(design.listRow(Icon.Refresh, updTitle, updSub) { s.close(); confirmUpdate(app) }.also { it.setEnabled(updEnabled) }.view)
         }
-        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, "${storageLabel(app)} location", cfg.storageDir(app) ?: "Inside the app") {
+        if (app.storagePath != null) g.item(design.listRow(Icon.Folder, getString(R.string.library_location, storageLabel(app)), cfg.storageDir(app) ?: getString(R.string.library_inside_the_app)) {
             s.close(); chooseStorage(app)
         }.view)
         advanced?.let { s.body.addView(it, design.lp()) }
         val danger = design.group(s.body)
         (danger.layoutParams as? LinearLayout.LayoutParams)?.topMargin = design.dp(Space.MD)
-        danger.item(design.listRow(Icon.Trash, "Clear data", "Start over like a fresh install", Trailing.None) { s.close(); confirmClear(app) }.also { it.setEnabled(!busy) }.view)
-        danger.item(design.listRow(Icon.Close, "Remove", "Uninstall ${app.name}", Trailing.None) { s.close(); confirmRemove(app) }.also {
+        danger.item(design.listRow(Icon.Trash, getString(R.string.library_clear_data), getString(R.string.library_start_over_like_a_fresh_install), Trailing.None) { s.close(); confirmClear(app) }.also { it.setEnabled(!busy) }.view)
+        danger.item(design.listRow(Icon.Close, getString(R.string.macro_remove_alt), getString(R.string.library_uninstall, app.name), Trailing.None) { s.close(); confirmRemove(app) }.also {
             it.title.setTextColor(p.error); it.setEnabled(!busy)
         }.view)
         s.done()
@@ -1421,15 +1443,15 @@ class AppsActivity : MobileActivity() {
     }
 
     private fun activitySheet() {
-        val s = design.sheet("Installation activity", Jobs.title?.let { if (Jobs.running) "$it…" else it })
-        val output = Jobs.log.tail(80).joinToString("\n").ifEmpty { "No installation activity yet." }
+        val s = design.sheet(getString(R.string.library_installation_activity), Jobs.title?.let { it.replaceFirst(it.substringBefore(' '), displayLabel(it.substringBefore(' '))) + if (Jobs.running) "…" else "" })
+        val output = Jobs.log.tail(80).joinToString("\n").ifEmpty { getString(R.string.library_no_installation_activity_yet) }
         s.body.addView(design.text(output, TypeStyle.BodySmall, p.onSurfaceVariant).apply {
             typeface = Typeface.MONOSPACE; textSize = 11.5f; setTextIsSelectable(true)
             background = design.shape(p.surfaceHighest, Shape.MD)
             setPadding(design.dp(Space.MD), design.dp(Space.MD), design.dp(Space.MD), design.dp(Space.MD))
         }, design.lp(top = Space.SM))
         val r = design.row()
-        r.addView(design.button("Copy", ButtonKind.Tonal, Icon.Copy) { design.copy("Installation activity", output, host = s.frame) })
+        r.addView(design.button(getString(R.string.common_copy), ButtonKind.Tonal, Icon.Copy) { design.copy(getString(R.string.library_installation_activity), output, host = s.frame) })
         s.body.addView(r, design.lp(top = Space.MD))
         s.done(); s.show()
     }
@@ -1437,10 +1459,10 @@ class AppsActivity : MobileActivity() {
     private fun chooseStorage(app: AppDef) {
         val volumes = Storage.volumes(this)
         val current = cfg.storageDir(app)
-        val options = listOf<Pair<String, String?>>("Inside the app" to "Default · no permission needed") +
-            volumes.map { it.label to "${formatSize(it.free)} free" + if (it.appDirOnly) " · deleted if Homedroid is uninstalled" else "" }
+        val options = listOf<Pair<String, String?>>(getString(R.string.library_inside_the_app) to getString(R.string.library_default_no_permission_needed)) +
+            volumes.map { it.label to getString(R.string.library_free, formatSize(it.free)) + if (it.appDirOnly) getString(R.string.library_deleted_if_homedroid_is_uninstalled) else "" }
         val selected = if (current == null) 0 else volumes.indexOfFirst { Storage.folderOn(it, app).path == current }.let { if (it < 0) -1 else it + 1 }
-        design.choose("${storageLabel(app)} location", options, selected, "Where ${app.name} keeps its ${storageLabel(app)?.lowercase()}. Existing files are not moved.") { i ->
+        design.choose(getString(R.string.library_location, storageLabel(app)), options, selected, getString(R.string.library_where_keeps_its_existing_files_are_not, app.name, storageLabel(app)?.lowercase())) { i ->
             if (i == 0) { setStorage(app, null); return@choose }
             val volume = volumes[i - 1]
             val dir = Storage.folderOn(volume, app)
@@ -1448,7 +1470,7 @@ class AppsActivity : MobileActivity() {
                 setStorage(app, dir)
             } else {
                 pending = app to dir
-                design.snackbar("Allow file access so ${app.name} can use $dir", long = true)
+                design.snackbar(getString(R.string.library_allow_file_access_so_can_use, app.name, dir), long = true)
                 design.disclose(DisclosureCore.Kind.STORAGE) { Storage.requestAccess(this) }
             }
         }
@@ -1463,38 +1485,38 @@ class AppsActivity : MobileActivity() {
 
     private fun setStorage(app: AppDef, dir: File?) {
         if (dir != null && !dir.isDirectory && !dir.mkdirs()) {
-            design.snackbar("Couldn't create $dir", long = true)
+            design.snackbar(getString(R.string.library_couldn_t_create, dir), long = true)
             return
         }
         cfg.setStorageDir(app, dir?.path)
         if (ServerService.running) ServerService.reconcile(this)
         val sharing = apps.catalog.filter { it.storageKey == app.storageKey && it != app }.joinToString { it.name }
-        design.snackbar("${app.name}${if (sharing.isEmpty()) "" else " and $sharing"} now use ${dir ?: "app storage"}. Existing files were not moved.", long = true)
+        design.snackbar(getString(R.string.library_now_use_existing_files_were_not_moved, app.name, if (sharing.isEmpty()) "" else getString(R.string.extra_and, sharing), dir ?: getString(R.string.extra_app_storage)), long = true)
     }
 
     private fun confirmRemove(app: AppDef) {
-        val checks = listOf("Also delete its settings and database") + listOfNotNull(libraryOption(app))
-        design.confirm("Remove ${app.name}?", "Keep its settings to pick up where you left off if you install it again.", "Remove",
+        val checks = listOf(getString(R.string.library_also_delete_its_settings_and_database)) + listOfNotNull(libraryOption(app))
+        design.confirm(getString(R.string.library_remove, app.name), getString(R.string.library_keep_its_settings_to_pick_up_where), getString(R.string.macro_remove_alt),
             destructive = true, checks = checks) { checked ->
             val library = checked.getOrElse(1) { false }
             val go = {
                 ServerService.uninstall(this, app, deleteData = checked[0] || library, deleteLibrary = library)
-                design.snackbar("Removing ${app.name}…")
+                design.snackbar(getString(R.string.library_removing, app.name))
             }
-            if (library) confirmLibraryDelete(app, "Remove and delete", go) else go()
+            if (library) confirmLibraryDelete(app, getString(R.string.library_remove_and_delete), go) else go()
         }
     }
 
     /** Resets an app to a fresh install, like Android's "Clear storage". */
     private fun confirmClear(app: AppDef) {
-        design.confirm("Clear ${app.name}'s data?", CLEAR_TEXT, "Clear data", destructive = true,
+        design.confirm(getString(R.string.library_clear_s_data, app.name), getString(R.string.extra_its_settings_accounts_and_database_are_deleted), getString(R.string.library_clear_data), destructive = true,
             checks = listOfNotNull(libraryOption(app))) { checked ->
             val library = checked.getOrElse(0) { false }
             val go = {
                 ServerService.clearData(this, app, library)
-                design.snackbar("Clearing ${app.name}'s data…")
+                design.snackbar(getString(R.string.library_clearing_s_data, app.name))
             }
-            if (library) confirmLibraryDelete(app, "Clear and delete", go) else go()
+            if (library) confirmLibraryDelete(app, getString(R.string.library_clear_and_delete), go) else go()
         }
     }
 
@@ -1503,23 +1525,32 @@ class AppsActivity : MobileActivity() {
      * shared by other apps, so the user types [LibraryDeleteCore.PHRASE] to go ahead.
      */
     private fun confirmLibraryDelete(app: AppDef, confirmLabel: String, go: () -> Unit) {
-        val label = storageLabel(app) ?: "Library"
-        val s = design.sheet("Delete the ${label.lowercase()}?")
-        s.body.addView(design.text(LibraryDeleteCore.warning(label, cfg.storageDir(app), apps.sharing(app).map { it.name }),
+        val label = storageLabel(app) ?: getString(R.string.library_library)
+        val s = design.sheet(getString(R.string.library_delete_the, label.lowercase()))
+        s.body.addView(design.text(libraryWarning(app, label),
             TypeStyle.BodyLarge, p.onSurfaceVariant), design.lp(top = Space.XS))
-        val field = design.field(s.body, "Type \"${LibraryDeleteCore.PHRASE}\" to confirm", "", hint = LibraryDeleteCore.PHRASE)
+        val field = design.field(s.body, getString(R.string.library_type_to_confirm, LibraryDeleteCore.PHRASE), "", hint = LibraryDeleteCore.PHRASE)
         s.actions(confirmLabel, ButtonKind.Danger) {
-            if (!LibraryDeleteCore.confirmed(field.value)) { field.error("Type \"${LibraryDeleteCore.PHRASE}\", or cancel to keep the files"); false }
+            if (!LibraryDeleteCore.confirmed(field.value)) { field.error(getString(R.string.library_type_or_cancel_to_keep_the_files, LibraryDeleteCore.PHRASE)); false }
             else { go(); true }
         }
         s.show()
     }
 
     /** The checkbox label for deleting [app]'s library, naming apps that share it; null if it has none. */
+    private fun libraryWarning(app: AppDef, label: String): String {
+        val other = apps.sharing(app).map { it.name }
+        if (resources.configuration.locales[0].language != LocaleCore.KOREAN) {
+            return LibraryDeleteCore.warning(label, cfg.storageDir(app), other)
+        }
+        val shared = if (other.isEmpty()) "" else getString(R.string.extra_uses_it_too_and_will_lose_it, other.joinToString())
+        return getString(R.string.extra_every_file_in_the_is_deleted_this, label, cfg.storageDir(app) ?: getString(R.string.library_inside_the_app_alt), shared)
+    }
+
     private fun libraryOption(app: AppDef): String? {
         val label = storageLabel(app)?.lowercase() ?: return null
         val sharing = apps.sharing(app).joinToString { it.name }
-        return "Also delete everything in the $label" + if (sharing.isEmpty()) "" else " (also used by $sharing)"
+        return getString(R.string.library_also_delete_everything_in_the, label) + if (sharing.isEmpty()) "" else getString(R.string.library_also_used_by, sharing)
     }
 
     private fun Supervisor.State.severity() = when (this) {
@@ -1531,7 +1562,17 @@ class AppsActivity : MobileActivity() {
 
     /** The app's notice (see [AppDef.noticePattern]) from its recent output, if any. */
     private fun notice(app: AppDef, d: Supervisor.Daemon): String {
-        apps.fileNotice(app, alpine.root)?.let { return it }
+        val template = when (app.id) {
+            "qbittorrent" -> getString(R.string.apps_qbittorrent_setup_hint)
+            "aria2" -> getString(R.string.apps_aria2_setup_hint)
+            "adguard" -> getString(R.string.apps_adguard_setup_hint)
+            "stalwart" -> getString(R.string.apps_stalwart_setup_hint)
+            "syncthing" -> getString(R.string.apps_syncthing_setup_hint)
+            "vaultwarden" -> getString(R.string.apps_vaultwarden_setup_hint)
+            "minecraft" -> getString(R.string.apps_minecraft_setup_hint)
+            else -> app.noticeText
+        }
+        apps.fileNotice(app, alpine.root, template = template)?.let { return it }
         val pattern = app.noticePattern ?: return ""
         val match = d.log.tail(400).asReversed().firstNotNullOfOrNull { pattern.find(it) } ?: return ""
         val captured = match.groupValues.getOrElse(1) { "" }
@@ -1541,10 +1582,10 @@ class AppsActivity : MobileActivity() {
                     getString(R.string.module_audiobookshelf_notice_local_setup)
                 "Admin account created" in captured ->
                     getString(R.string.module_audiobookshelf_notice_lan_ready)
-                else -> app.noticeText.orEmpty().replace("$1", captured)
+                else -> template.orEmpty().replace("$1", captured)
             }
         }
-        return app.noticeText.orEmpty().replace("$1", captured)
+        return template.orEmpty().replace("$1", captured)
     }
 
     /** The most telling recent log line of a crash-looping daemon. */

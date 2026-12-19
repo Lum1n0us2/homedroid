@@ -48,25 +48,25 @@ class DashboardActivity : MobileActivity() {
         val openInBrowser = {
             if (!ServerService.active) ServerService.start(this)
             runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("$base/#${intent.getStringExtra("page").takeIf { it in pages } ?: "overview"}"))) }
-                .onFailure { design.snackbar("Install a browser to open the dashboard") }
+                .onFailure { design.snackbar(getString(R.string.panel_install_a_browser_to_open_the_dashboard)) }
             Unit
         }
         // A slim app bar: back to the native screens, the title and "open in browser".
         val bar = design.row().apply { minimumHeight = design.dp(56); setPadding(design.dp(4), 0, design.dp(4), 0) }
-        bar.addView(design.iconButton(Icon.ChevronRight, "Back to Homedroid") { finish() }.apply { rotation = design.backRotation })
-        bar.addView(design.text("Control panel", TypeStyle.TitleLarge), design.lp(0, -2, 1f, start = Space.XS))
-        bar.addView(design.iconButton(Icon.OpenExternal, "Open in browser") { openInBrowser() })
+        bar.addView(design.iconButton(Icon.ChevronRight, getString(R.string.panel_back_to_homedroid)) { finish() }.apply { rotation = design.backRotation })
+        bar.addView(design.text(getString(R.string.panel_control_panel), TypeStyle.TitleLarge), design.lp(0, -2, 1f, start = Space.XS))
+        bar.addView(design.iconButton(Icon.OpenExternal, getString(R.string.panel_open_in_browser)) { openInBrowser() })
         root.addView(bar)
-        message = design.text("Connecting to your phone…", TypeStyle.BodyLarge, design.muted).apply {
+        message = design.text(getString(R.string.panel_connecting_to_your_phone), TypeStyle.BodyLarge, design.muted).apply {
             setPadding(design.dp(24), design.dp(24), design.dp(24), design.dp(12)); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         root.addView(message)
-        retry = design.button("Start server & connect", ButtonKind.Filled, Icon.Power) {
+        retry = design.button(getString(R.string.panel_start_server_connect), ButtonKind.Filled, Icon.Power) {
             if (!ServerService.active) ServerService.start(this)
             connect()
         }.apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(design.dp(24), 0, design.dp(24), design.dp(4)) } }
         root.addView(retry)
-        val browser = design.button("Open in browser", ButtonKind.Outlined, Icon.OpenExternal) { openInBrowser() }.apply {
+        val browser = design.button(getString(R.string.panel_open_in_browser), ButtonKind.Outlined, Icon.OpenExternal) { openInBrowser() }.apply {
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(design.dp(24), 0, design.dp(24), design.dp(12)) }
         }
@@ -89,7 +89,7 @@ class DashboardActivity : MobileActivity() {
                     return true
                 }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) showError("The control panel is unavailable. Start the server or retry the connection.")
+                    if (request.isForMainFrame) showError(getString(R.string.panel_the_control_panel_is_unavailable_start_the))
                 }
             }
             webChromeClient = object : WebChromeClient() {
@@ -115,9 +115,9 @@ class DashboardActivity : MobileActivity() {
                             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
                         getSystemService(DownloadManager::class.java).enqueue(download)
-                        Toast.makeText(this@DashboardActivity, "Saving to Downloads", Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) { Toast.makeText(this@DashboardActivity, "Download failed: ${e.message}", Toast.LENGTH_LONG).show() }
-                } else Toast.makeText(this@DashboardActivity, "Use the browser dashboard to save this generated file", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@DashboardActivity, getString(R.string.panel_saving_to_downloads), Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) { Toast.makeText(this@DashboardActivity, getString(R.string.panel_download_failed, e.message), Toast.LENGTH_LONG).show() }
+                } else Toast.makeText(this@DashboardActivity, getString(R.string.panel_use_the_browser_dashboard_to_save_this), Toast.LENGTH_LONG).show()
             }
         }
         root.addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -127,21 +127,21 @@ class DashboardActivity : MobileActivity() {
         }
         val engineVersion = WebView.getCurrentWebViewPackage()?.versionName?.substringBefore('.')?.toIntOrNull()
         if (engineVersion != null && engineVersion < 86) {
-            showError("Update Android System WebView to use the control panel inside Homedroid. You can also use a current browser. Use Back to Homedroid for native settings and app controls.")
+            showError(getString(R.string.panel_update_android_system_webview_to_use_the))
             browser.visibility = View.VISIBLE
-            retry.text = "Update System WebView"
+            retry.text = getString(R.string.panel_update_system_webview)
             retry.setOnClickListener {
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.google.android.webview"))) }
-                    .onFailure { Toast.makeText(this, "Update your WebView provider through your phone's app store", Toast.LENGTH_LONG).show() }
+                    .onFailure { Toast.makeText(this, getString(R.string.panel_update_your_webview_provider_through_your_phone), Toast.LENGTH_LONG).show() }
             }
         } else if (ServerService.active) connect()
-        else showError("Start your server to use the control panel on this phone.")
+        else showError(getString(R.string.panel_start_your_server_to_use_the_control))
     }
 
     private fun connect() {
         if (starting) return
         starting = true; retry.isEnabled = false; web.visibility = View.GONE
-        message.text = "Connecting to your phone…"
+        message.text = getString(R.string.panel_connecting_to_your_phone)
         message.visibility = View.VISIBLE
         worker.execute {
             val result = runCatching {
@@ -152,7 +152,7 @@ class DashboardActivity : MobileActivity() {
                     if (cookie != null) break
                     Thread.sleep(250)
                 }
-                checkNotNull(cookie) { "The local dashboard could not start. Check service logs, then retry." }
+                checkNotNull(cookie) { getString(R.string.panel_the_local_dashboard_could_not_start_check) }
             }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
@@ -168,13 +168,13 @@ class DashboardActivity : MobileActivity() {
                             }
                         }
                     }
-                }.onFailure { showError(it.message ?: "Could not connect to your phone. Try again.") }
+                }.onFailure { showError(it.message ?: getString(R.string.panel_could_not_connect_to_your_phone_try)) }
             }
         }
     }
     private fun showError(value: String) {
         message.text = value; message.visibility = View.VISIBLE
-        retry.text = if (ServerService.active) "Retry connection" else "Start server & connect"
+        retry.text = if (ServerService.active) getString(R.string.panel_retry_connection) else getString(R.string.panel_start_server_connect)
         retry.visibility = View.VISIBLE; web.visibility = View.GONE
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

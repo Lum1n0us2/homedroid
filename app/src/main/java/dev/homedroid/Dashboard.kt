@@ -102,7 +102,7 @@ class Dashboard(private val ctx: Context) {
             return directShare.handle(r) { authorized(r) }
         }
         if (r.method == "GET") when (r.path) {
-            "/share", "/share/" -> return Response(200, sharePage, "text/html; charset=utf-8", DirectShare.PAGE_HEADERS)
+            "/share", "/share/" -> return Response(200, if (preferKorean()) koreanSharePage else sharePage, "text/html; charset=utf-8", DirectShare.PAGE_HEADERS)
             "/share/app.js" -> return Response(200, shareScript, "text/javascript; charset=utf-8", DirectShare.PAGE_HEADERS)
         }
         if (r.method == "GET" && (r.path == "/" || r.path == "/index.html")) return page(r)
@@ -172,16 +172,17 @@ class Dashboard(private val ctx: Context) {
     }
 
     /**
-     * The single-page UI, gzipped once and revalidated by ETag: it only changes when the app
-     * is updated, so browsers usually get a 304 instead of the page.
+     * The single-page UI, gzipped once and revalidated by ETag: the language hint is part of
+     * the validator so that changing the phone setting also refreshes cached pages.
      */
     private fun page(r: Request): Response {
-        val etag = "\"${ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime}\""
+        val korean = preferKorean()
+        val etag = "\"${ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime}-$korean\""
         val headers = SECURITY_HEADERS + mapOf("ETag" to etag, "Cache-Control" to "no-cache", "Vary" to "Accept-Encoding")
         if (r.headers["if-none-match"] == etag) return Response(304, ByteArray(0), "text/html; charset=utf-8", headers)
         val gzip = r.headers["accept-encoding"].orEmpty().contains("gzip")
         return Response(
-            200, if (gzip) pageGzip else pageRaw, "text/html; charset=utf-8",
+            200, if (korean) { if (gzip) koreanGzip else koreanRaw } else if (gzip) pageGzip else pageRaw, "text/html; charset=utf-8",
             if (gzip) headers + ("Content-Encoding" to "gzip") else headers,
         )
     }
@@ -217,9 +218,17 @@ class Dashboard(private val ctx: Context) {
     private val pageRaw by lazy { ctx.assets.open("dashboard.html").use { it.readBytes() } }
     private val sharePage by lazy { ctx.assets.open("direct-share.html").use { it.readBytes() } }
     private val shareScript by lazy { ctx.assets.open("direct-share.js").use { it.readBytes() } }
-    private val pageGzip by lazy {
-        java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(pageRaw) } }.toByteArray()
-    }
+    private fun preferKorean() = LocaleCore.effective(cfg.language, java.util.Locale.getDefault()) == LocaleCore.KOREAN
+
+    // Only a fixed hint is inserted. Browser preferences can override it without changing the phone.
+    private fun koreanPage(page: ByteArray) = page.toString(Charsets.UTF_8)
+        .replaceFirst("<html lang=\"en\">", "<html lang=\"en\" data-app-language=\"ko\">").toByteArray()
+    private val koreanRaw by lazy { koreanPage(pageRaw) }
+    private val koreanSharePage by lazy { koreanPage(sharePage) }
+    private val koreanGzip by lazy { compressPage(koreanRaw) }
+    private val pageGzip by lazy { compressPage(pageRaw) }
+    private fun compressPage(page: ByteArray) =
+        java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(page) } }.toByteArray()
 
     /** The API itself; [peer] is set when another phone in the cluster sent the request. */
     private fun route(r: Request, peer: Peer? = null): Response {

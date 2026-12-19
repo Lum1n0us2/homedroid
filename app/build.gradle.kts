@@ -50,6 +50,7 @@ android {
         targetSdk = 36
         // Reserve ten Android version codes per release (2.0.1 = 20010, 0.9.9 = 9090).
         versionCode = 20010
+        if (koreanApk) versionCode = 20011
         versionName = "2.0.1"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
     }

@@ -1009,7 +1009,7 @@ class MobileUi(val activity: Activity) {
             val r = row().apply { gravity = Gravity.END }
             if (secondary != null) r.addView(button(secondary, ButtonKind.Text) { close() }, lp(0, -2, 1f, end = Space.SM))
             r.addView(button(primary, kind) {
-                val ok = try { onPrimary() } catch (e: Exception) { this@MobileUi.snackbar(e.message ?: activity.getString(R.string.common_something_wrong), host = frame); false }
+                val ok = try { onPrimary() } catch (e: Exception) { this@MobileUi.snackbar(e.message?.let { activity.displayLabel(it) } ?: activity.getString(R.string.common_something_wrong), host = frame); false }
                 if (ok) close()
             }, lp(0, -2, 1f))
             inner.addView(r, lp(top = Space.XXL))

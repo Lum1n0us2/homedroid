@@ -182,9 +182,9 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
     }
 
     private fun onMinute(now: Calendar, minuteOfDay: Int) {
-        val locale = Locale.getDefault()
-        clock.state.date = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), now).toString()
-        clock.state.dateShort = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), now).toString().uppercase(locale)
+        val locale = ctx.resources.configuration.locales[0]
+        clock.state.date = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale).format(now.time)
+        clock.state.dateShort = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEd"), locale).format(now.time).uppercase(locale)
         clock.contentDescription = "${DockCore.spoken(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), prefs.use24h)}, ${clock.state.date}"
         clock.relayout()
         val epochMinute = now.timeInMillis / 60_000
@@ -298,14 +298,14 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
         st.battery = s.battery
         st.charging = s.charging
         st.cpu = if (s.cpuPercent < 0) -1f else (s.cpuPercent / 100).toFloat()
-        st.batteryLine = if (s.battery < 0) "" else "${s.battery}%" + if (s.charging) " · CHARGING" else ""
-        st.serverLine = DockCore.serverLine(s)
+        st.batteryLine = if (s.battery < 0) "" else "${s.battery}%" + if (s.charging) ctx.getString(R.string.dock_charging) else ""
+        st.serverLine = ctx.tileText(DockCore.Tile.SERVER, s).let { "${it.value.lowercase()} · ${it.detail.lowercase()}" }
         st.ringLine = listOfNotNull(
-            if (s.battery >= 0) "BATTERY ${s.battery}%" else null,
+            if (s.battery >= 0) ctx.getString(R.string.dock_battery, s.battery) else null,
             if (s.cpuPercent >= 0) "CPU ${s.cpuPercent.toInt()}%" else null,
         ).joinToString(" · ")
         clock.invalidate()
-        for (t in tiles) tileViews[t]?.set(DockCore.tile(t, s))
+        for (t in tiles) tileViews[t]?.set(ctx.tileText(t, s))
         for (t in storage) {
             tileViews["storage:${t.id}"]?.set(DockCore.storageTile(t, s.storageTiles[t.id],
                 { total -> ctx.getString(R.string.dock_storage_free_of, total) }, ctx.getString(R.string.dock_storage_unavailable)))
@@ -327,15 +327,15 @@ class DockScreen(val ctx: Context, private val interactive: Boolean, private val
             setOnClickListener { action(); scheduleHide() }
             controls.addView(this, LinearLayout.LayoutParams(dp(52f), dp(52f)).apply { marginStart = dp(8f) })
         }
-        button(IconButton.MOON, "Night mode") {
+        button(IconButton.MOON, ctx.getString(R.string.dock_night_mode)) {
             prefs.night = if (night) DockCore.NIGHT_OFF else DockCore.NIGHT_ALWAYS
             applyPrefs()
         }
-        button(IconButton.TUNE, "Customize dock") { openSettings() }
-        button(IconButton.CLOSE, "Close dock") { host.exit() }
+        button(IconButton.TUNE, ctx.getString(R.string.dock_customize_dock)) { openSettings() }
+        button(IconButton.CLOSE, ctx.getString(R.string.dock_close_dock)) { host.exit() }
         root.addView(controls, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
 
-        hint.text = "Tap for controls  ·  long-press to customize  ·  swipe down to close"
+        hint.text = ctx.getString(R.string.dock_tap_for_controls_long_press_to_customize)
         hint.textSize = 13f
         hint.setTextColor(colors.muted)
         hint.gravity = Gravity.CENTER
@@ -633,15 +633,15 @@ object DockData {
         }
         val alarm = ctx.getSystemService(AlarmManager::class.java)?.nextAlarmClock?.triggerTime
         val cal = Calendar.getInstance()
-        val locale = Locale.getDefault()
+        val locale = ctx.resources.configuration.locales[0]
         var alarmLabel: String? = null; var alarmDetail: String? = null
         if (alarm != null) {
             val a = Calendar.getInstance().apply { timeInMillis = alarm }
             alarmLabel = DockCore.clockLabel(a.get(Calendar.HOUR_OF_DAY) * 60 + a.get(Calendar.MINUTE), use24h)
             val days = a.get(Calendar.DAY_OF_YEAR) - cal.get(Calendar.DAY_OF_YEAR) + if (a.get(Calendar.YEAR) != cal.get(Calendar.YEAR)) cal.getActualMaximum(Calendar.DAY_OF_YEAR) else 0
-            val day = when (days) { 0 -> "Today"; 1 -> "Tomorrow"; else -> DateFormat.format("EEEE", a).toString() }
+            val day = when (days) { 0 -> ctx.getString(R.string.dock_today); 1 -> ctx.getString(R.string.dock_tomorrow); else -> java.text.SimpleDateFormat("EEEE", ctx.resources.configuration.locales[0]).format(a.time) }
             val inMin = ((alarm - now) / 60_000).coerceAtLeast(0)
-            alarmDetail = if (inMin < 24 * 60) "$day · in ${DockCore.uptime(inMin * 60)}" else day
+            alarmDetail = if (inMin < 24 * 60) ctx.getString(R.string.dock_in, day, ctx.durationText(inMin * 60)) else day
         }
         return DockCore.Snapshot(
             serverActive = ServerService.active,
@@ -666,8 +666,8 @@ object DockData {
             tailscaleState = if (!ServerService.running) "Stopped" else tailscale?.first,
             tailscalePeersOnline = tailscale?.second ?: 0,
             alarmLabel = alarmLabel, alarmDetail = alarmDetail,
-            dateValue = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "EEEd"), cal).toString(),
-            dateDetail = DateFormat.format(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), cal).toString(),
+            dateValue = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEd"), locale).format(cal.time),
+            dateDetail = java.text.SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), locale).format(cal.time),
         )
     }
 }

@@ -44,6 +44,7 @@ internal object CameraOwnership {
 
 /** Armed from a visible activity, as Android requires for foreground camera permission. */
 class DesktopWebcamService : Service() {
+    private val localized get() = AppLocale.wrap(this, Config(this).language)
     companion object {
         @Volatile var instance: DesktopWebcamService? = null
             private set
@@ -87,12 +88,12 @@ class DesktopWebcamService : Service() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { stopSelf(); return }
         try {
             val nm = getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel("desktop-webcam", "Desktop webcam", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel("desktop-webcam", localized.getString(R.string.webcam_desktop_webcam), NotificationManager.IMPORTANCE_LOW))
             val open = PendingIntent.getActivity(this, 20, Intent(this, MacroPadActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             val stop = PendingIntent.getService(this, 21, Intent(this, DesktopWebcamService::class.java).setAction("stop"), PendingIntent.FLAG_IMMUTABLE)
             val notification = Notification.Builder(this, "desktop-webcam").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Desktop webcam ready").setContentText("Paired computers can request the camera")
-                .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, "Stop webcam", stop).build()).build()
+                .setContentTitle(localized.getString(R.string.webcam_desktop_webcam_ready)).setContentText(localized.getString(R.string.webcam_paired_computers_can_request_the_camera))
+                .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null, localized.getString(R.string.webcam_stop_webcam), stop).build()).build()
             if (Build.VERSION.SDK_INT >= 30) startForeground(8, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA)
             else startForeground(8, notification)
             instance = this

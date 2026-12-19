@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference
  * discovery (Jellyfin, DLNA, cluster pairing) keeps working while the server runs.
  */
 class ServerService : Service() {
+    private val localized get() = AppLocale.wrap(this, Config(this).language)
     companion object {
         private const val ACTION_RESTART = "dev.homedroid.RESTART"
         private const val ACTION_RECONCILE = "dev.homedroid.RECONCILE"
@@ -1048,13 +1049,13 @@ class ServerService : Service() {
 
     private fun startInForeground() {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Server", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, localized.getString(R.string.server_server), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Homedroid server running")
+            .setContentTitle(localized.getString(R.string.server_homedroid_server_running))
             .setContentIntent(open)
             .setOngoing(true)
             .build()

@@ -8,6 +8,10 @@ import android.service.dreams.DreamService
  * than any app-started activity. Touching the screen ends it, as with any screen saver.
  */
 class DockDream : DreamService(), DockScreen.Host {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(AppLocale.wrap(base, Config(base).language))
+    }
+
     private var screen: DockScreen? = null
 
     override fun onAttachedToWindow() {

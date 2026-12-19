@@ -52,19 +52,20 @@ object DockLauncher {
 
     /** Offers Dock mode if the user turned on "Open when charging" and it isn't already showing. */
     fun onPowerConnected(ctx: Context) {
+        val locale = AppLocale.wrap(ctx, Config(ctx).language)
         if (!DockPrefs(ctx).openOnCharge || DockActivity.visible) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dock mode", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Opens the bedside clock when the phone is plugged in"
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, locale.getString(R.string.dock_dock_mode), NotificationManager.IMPORTANCE_HIGH).apply {
+            description = locale.getString(R.string.dock_opens_the_bedside_clock_when_the_phone)
             setSound(null, null)
             enableVibration(false)
         })
         val open = PendingIntent.getActivity(ctx, 0, DockActivity.intent(ctx, true), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val builder = Notification.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("Charging")
-            .setContentText("Tap to open Dock mode")
+            .setContentTitle(locale.getString(R.string.dock_charging_alt))
+            .setContentText(locale.getString(R.string.dock_tap_to_open_dock_mode))
             .setCategory(Notification.CATEGORY_STATUS)
             .setContentIntent(open)
             .setAutoCancel(true)

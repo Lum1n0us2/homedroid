@@ -25,6 +25,10 @@ import android.window.OnBackInvokedDispatcher
  * screen and closes again when it's unplugged.
  */
 class DockActivity : Activity(), DockScreen.Host {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(AppLocale.wrap(base, Config(base).language))
+    }
+
     companion object {
         const val EXTRA_CHARGER = "dev.homedroid.dock.CHARGER"
 

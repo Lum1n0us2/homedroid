@@ -43,11 +43,11 @@ internal class MacroLookEditor(
     private fun num(group: String, key: String, default: Int) = (get(group, key) as? Number)?.toInt() ?: default
 
     fun show(onSave: (JSONObject) -> Boolean, onCancel: () -> Unit) {
-        val sheet = ui.sheet("Deck appearance", "Changes preview live behind this sheet")
+        val sheet = ui.sheet(ui.activity.getString(R.string.macro_deck_appearance), ui.activity.getString(R.string.look_changes_preview_live_behind_this_sheet))
         body = sheet.body
         sheet.onClosed = onCancel
         build()
-        sheet.actions("Save look") { onSave(model) }
+        sheet.actions(ui.activity.getString(R.string.look_save_look)) { onSave(model) }
         sheet.show()
     }
 
@@ -108,25 +108,25 @@ internal class MacroLookEditor(
 
     private fun build() {
         body.removeAllViews()
-        body.addView(ui.segmented(listOf("Deck", "Profile", "Page"), scope) { scope = it; build() }.view, ui.lp(top = 8))
-        note(when (scope) { 1 -> "Applies to \"${profile.optString("name")}\" and overrides the deck look."; 2 -> "Applies to the page \"${page.optString("name")}\" only."; else -> "The default look of every profile and page." })
+        body.addView(ui.segmented(listOf(ui.activity.getString(R.string.look_deck), ui.activity.getString(R.string.look_profile), ui.activity.getString(R.string.look_page)), scope) { scope = it; build() }.view, ui.lp(top = 8))
+        note(when (scope) { 1 -> ui.activity.getString(R.string.look_applies_to_and_overrides_the_deck_look, profile.optString("name")); 2 -> ui.activity.getString(R.string.look_applies_to_the_page_only, page.optString("name")); else -> ui.activity.getString(R.string.look_the_default_look_of_every_profile_and) })
 
-        heading("Themes")
+        heading(ui.activity.getString(R.string.look_themes))
         val themes = ui.row()
         MacroLookCore.themes.forEach { t ->
-            themes.addView(ui.chip(t.name) {
+            themes.addView(ui.chip(ui.activity.displayLabel(t.name)) {
                 owner().put("look", JSONObject(t.look.toString())); changed(); build()
             }, ui.lp(-2, -2, end = 6))
         }
         body.addView(android.widget.HorizontalScrollView(ui.activity).apply { isHorizontalScrollBarEnabled = false; addView(themes) })
         val tag = owner().optJSONObject("look")?.optString("theme").orEmpty()
-        note(if (tag.isNotEmpty()) "Theme: ${MacroLookCore.theme(tag)?.name ?: tag}. Tweaking any option below makes it a custom look." else "Pick a theme, then tweak anything below.")
-        body.addView(ui.button("Reset to app default", ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
+        note(if (tag.isNotEmpty()) ui.activity.getString(R.string.look_theme_tweaking_any_option_below_makes_it, ui.activity.displayLabel(MacroLookCore.theme(tag)?.name ?: tag)) else ui.activity.getString(R.string.look_pick_a_theme_then_tweak_anything_below))
+        body.addView(ui.button(ui.activity.getString(R.string.look_reset_to_app_default), ButtonKind.DangerText, Icon.Refresh) { owner().remove("look"); changed(); build() }, ui.lp(top = 4))
 
-        heading("Background")
+        heading(ui.activity.getString(R.string.look_background))
         val types = listOf("app", "color", "gradient", "image", "oled")
         val type = (get("bg", "type") as? String) ?: "app"
-        body.addView(ui.segmented(listOf("App", "Color", "Gradient", "Image", "OLED"), types.indexOf(type).coerceAtLeast(0)) { i ->
+        body.addView(ui.segmented(listOf(ui.activity.getString(R.string.look_app), ui.activity.getString(R.string.look_color_alt), ui.activity.getString(R.string.look_gradient), ui.activity.getString(R.string.look_image), "OLED"), types.indexOf(type).coerceAtLeast(0)) { i ->
             when (types[i]) {
                 "app" -> { look().remove("bg"); look().remove("theme"); if (look().length() == 0) owner().remove("look"); changed() }
                 "color" -> { set("bg", "type", "color"); if (get("bg", "color") == null) set("bg", "color", "#101418") }
@@ -137,52 +137,52 @@ internal class MacroLookEditor(
             build()
         }.view, ui.lp(top = 8))
         when (type) {
-            "color" -> colorField("Background color", "bg", "color", "#101418")
+            "color" -> colorField(ui.activity.getString(R.string.look_background_color), "bg", "color", "#101418")
             "gradient" -> {
                 val stops = (get("bg", "colors") as? JSONArray)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: listOf("#1B2230", "#0E121A")
                 fun write(list: List<String?>) { val v = list.filterNotNull(); if (v.size >= 2) set("bg", "colors", JSONArray(v)) }
                 val edit = stops.toMutableList<String?>().also { while (it.size < 3) it.add(null) }
-                for (i in 0 until 3) colorField(if (i < 2) "Color ${i + 1}" else "Color 3 (optional)", "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
-                choiceButton("Angle", (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
+                for (i in 0 until 3) colorField(if (i < 2) ui.activity.getString(R.string.look_color, i + 1) else ui.activity.getString(R.string.look_color_3_optional), "bg", "colors", edit[i]) { v -> edit[i] = v; write(edit) }
+                choiceButton(ui.activity.getString(R.string.look_angle), (0 until 8).map { (it * 45).toString() to "${it * 45}°" }, "bg", "angle", "135", then = { set("bg", "angle", it.toInt()); build() })
             }
             "image" -> {
                 val image = get("bg", "image") as? String
-                body.addView(ui.button(if (image == null) "Choose image from gallery" else "Change image", ButtonKind.Tonal, Icon.Image) {
+                body.addView(ui.button(if (image == null) ui.activity.getString(R.string.look_choose_image_from_gallery) else ui.activity.getString(R.string.look_change_image), ButtonKind.Tonal, Icon.Image) {
                     pickAsset("image", false) { id -> set("bg", "image", id, rebuild = true) }
                 }, ui.lp(top = 12))
                 if (image != null) {
-                    slider("Blur", "bg", "blur", 0, 25, 0, "")
-                    slider("Dim", "bg", "dim", 0, 90, 0, "%")
-                } else note("The image is scaled to fit and stored on this phone.")
+                    slider(ui.activity.getString(R.string.look_blur), "bg", "blur", 0, 25, 0, "")
+                    slider(ui.activity.getString(R.string.look_dim), "bg", "dim", 0, 90, 0, "%")
+                } else note(ui.activity.getString(R.string.look_the_image_is_scaled_to_fit_and))
             }
         }
 
-        heading("Font")
-        val families = listOf("system" to "System", "sans" to "Sans", "serif" to "Serif", "mono" to "Monospace", "rounded" to "Rounded", "condensed" to "Condensed", "custom" to "My font file…")
-        choiceButton("Family", families, "font", "family", "system", then = { v ->
+        heading(ui.activity.getString(R.string.look_font))
+        val families = listOf("system" to ui.activity.getString(R.string.look_system), "sans" to ui.activity.getString(R.string.look_sans), "serif" to ui.activity.getString(R.string.look_serif), "mono" to ui.activity.getString(R.string.look_monospace), "rounded" to ui.activity.getString(R.string.look_rounded), "condensed" to ui.activity.getString(R.string.look_condensed), "custom" to ui.activity.getString(R.string.look_my_font_file))
+        choiceButton(ui.activity.getString(R.string.look_family), families, "font", "family", "system", then = { v ->
             if (v == "custom") pickAsset("font", false) { id -> look().remove("theme"); group("font").put("family", "custom").put("custom", id); changed(); build() }
             else { group("font").remove("custom"); set("font", "family", v, rebuild = true) }
         })
-        if (get("font", "family") == "custom") note("Custom font file in use. Choose \"My font file…\" again to replace it.")
-        choiceButton("Weight", listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) { 300 -> "Light"; 400 -> "Regular"; 500 -> "Medium"; 600 -> "Semibold"; 700 -> "Bold"; 800 -> "Extra bold"; else -> "Black" } },
+        if (get("font", "family") == "custom") note(ui.activity.getString(R.string.look_custom_font_file_in_use_choose_my))
+        choiceButton(ui.activity.getString(R.string.look_weight), listOf(300, 400, 500, 600, 700, 800, 900).map { it.toString() to when (it) { 300 -> ui.activity.getString(R.string.look_light); 400 -> ui.activity.getString(R.string.look_regular); 500 -> ui.activity.getString(R.string.look_medium); 600 -> ui.activity.getString(R.string.look_semibold); 700 -> ui.activity.getString(R.string.look_bold); 800 -> ui.activity.getString(R.string.look_extra_bold); else -> ui.activity.getString(R.string.look_black) } },
             "font", "weight", "500", then = { set("font", "weight", it.toInt(), rebuild = true) })
-        slider("Text size", "font", "scale", 50, 200, 100, "%")
-        choiceButton("Label position", listOf("below" to "Below the icon", "inside" to "Beside the icon", "none" to "Hidden"), "font", "position", "below")
-        colorField("Text color", "font", "color", null, "Leave empty to use each key's own text color.")
-        body.addView(ui.switchRow(null, "Uppercase labels", null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
+        slider(ui.activity.getString(R.string.look_text_size), "font", "scale", 50, 200, 100, "%")
+        choiceButton(ui.activity.getString(R.string.look_label_position), listOf("below" to ui.activity.getString(R.string.look_below_the_icon), "inside" to ui.activity.getString(R.string.look_beside_the_icon), "none" to ui.activity.getString(R.string.look_hidden)), "font", "position", "below")
+        colorField(ui.activity.getString(R.string.macro_text_color), "font", "color", null, ui.activity.getString(R.string.look_leave_empty_to_use_each_key_s_alt))
+        body.addView(ui.switchRow(null, ui.activity.getString(R.string.look_uppercase_labels), null, get("font", "upper") == true) { set("font", "upper", if (it) true else null) }.row.view, ui.lp(top = 8))
 
-        heading("Keys")
-        slider("Corner radius", "key", "radius", 0, 40, 20, " dp")
-        slider("Gap", "key", "gap", 0, 24, 6, " dp")
-        slider("Border", "key", "border", 0, 6, 1, " dp")
-        colorField("Border color", "key", "borderColor", null, "Leave empty for an automatic edge color.")
-        slider("Glow", "key", "glow", 0, 100, 0, "%")
-        slider("Shadow", "key", "shadow", 0, 100, 0, "%")
-        colorField("Key color", "key", "color", null, "Leave empty to use each key's own color.")
-        body.addView(ui.switchRow(null, "Gradient on keys", null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
+        heading(ui.activity.getString(R.string.look_keys))
+        slider(ui.activity.getString(R.string.look_corner_radius), "key", "radius", 0, 40, 20, " dp")
+        slider(ui.activity.getString(R.string.look_gap), "key", "gap", 0, 24, 6, " dp")
+        slider(ui.activity.getString(R.string.look_border), "key", "border", 0, 6, 1, " dp")
+        colorField(ui.activity.getString(R.string.look_border_color), "key", "borderColor", null, ui.activity.getString(R.string.look_leave_empty_for_an_automatic_edge_color))
+        slider(ui.activity.getString(R.string.look_glow), "key", "glow", 0, 100, 0, "%")
+        slider(ui.activity.getString(R.string.look_shadow), "key", "shadow", 0, 100, 0, "%")
+        colorField(ui.activity.getString(R.string.macro_key_color), "key", "color", null, ui.activity.getString(R.string.look_leave_empty_to_use_each_key_s))
+        body.addView(ui.switchRow(null, ui.activity.getString(R.string.look_gradient_on_keys), null, get("key", "gradient") != false) { set("key", "gradient", if (it) null else false) }.row.view, ui.lp(top = 8))
 
-        heading("Icons")
-        slider("Icon size", "icon", "size", 16, 64, 30, " dp")
-        colorField("Icon tint", "icon", "tint", null, "Leave empty to match the label color. Image icons are never tinted.")
+        heading(ui.activity.getString(R.string.look_icons))
+        slider(ui.activity.getString(R.string.look_icon_size), "icon", "size", 16, 64, 30, " dp")
+        colorField(ui.activity.getString(R.string.look_icon_tint), "icon", "tint", null, ui.activity.getString(R.string.look_leave_empty_to_match_the_label_color))
     }
 }

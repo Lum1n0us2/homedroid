@@ -335,21 +335,18 @@ The phone app follows your wallpaper colours on Android 12+, or uses light, dark
 black themes. An idle Overview can become a dim, drifting clock. App lock protects the phone
 interface with a PIN or biometrics.
 
-**Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish,
-Russian and Korean. On the phone, select **Settings → Language → 한국어** or choose **System default**
-on a Korean phone. App search, selected module dialogs and permission explanations also have Korean
-translations. The web dashboard, Direct Share, most of the app library and the full Dock and
-MacroPads screens do not have Korean translations.
-Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
-the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
-Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
-the dashboard, app library, widget content and in-app help remain in English. The website has
-English, Brazilian Portuguese and Russian routes; the [Traditional Chinese README](README.zh-TW.md) covers
-the shipped phone-app translation and its current limits.
-The website homepage, FAQ, and community gallery are available in English and
-Brazilian Portuguese and Russian through the language selector.
-Coverage and the translation rules are in [docs/i18n.md](docs/i18n.md).
+**Languages.** The phone app starts in English. Its Overview, Settings, shared controls and app lock
+are available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish, Russian and Korean.
+Arabic uses a right-to-left layout. Choose **Settings → Language → 한국어** to use Korean or
+**System default** to follow the phone. Korean also covers the app library and resource notes,
+MacroPads, Dock, camera controls and widget status text.
+
+The dashboard and Direct Share support English, Brazilian Portuguese, Arabic, Russian and Korean.
+The dashboard includes Korean module descriptions and the MacroPads editor. In dashboard **Settings**,
+choose **한국어** to save a browser preference. Automatic mode uses Korean when selected on the phone
+and otherwise follows the browser. External errors, terminal output and logs may stay in English.
+The website homepage, FAQ and community gallery have English, Brazilian Portuguese and Russian routes.
+See the [Traditional Chinese README](README.zh-TW.md) and [translation guide](docs/i18n.md).
 
 The dashboard ships inside the APK, so it works on your LAN without internet access. Pick
 sidebar, rail, top bar, split, focus or kiosk mode; choose a theme and arrange overview widgets.

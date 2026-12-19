@@ -4,3 +4,9 @@ app/src/main/java/dev/homedroid/MainActivity.kt
 app/src/main/java/dev/homedroid/SettingsActivity.kt
 app/src/main/java/dev/homedroid/MobileUi.kt
 app/src/main/java/dev/homedroid/LockActivity.kt
+app/src/main/java/dev/homedroid/AppsActivity.kt
+app/src/main/java/dev/homedroid/DashboardActivity.kt
+app/src/main/java/dev/homedroid/MacroPadActivity.kt
+app/src/main/java/dev/homedroid/MacroPadEditor.kt
+app/src/main/java/dev/homedroid/MacroLookEditor.kt
+app/src/main/java/dev/homedroid/DockSettings.kt

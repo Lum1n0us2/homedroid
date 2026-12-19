@@ -156,7 +156,7 @@ class StatusWidget : AppWidgetProvider() {
             val apps = Apps(ctx, paths).catalog
             val deploys = try { Deploys(ctx, paths).all() } catch (_: Exception) { emptyList() }
             services = WidgetModel.services(ServerService.supervisor?.daemons.orEmpty()
-                .map { Triple(WidgetModel.label(it.spec.name, apps, deploys), it.state.name.lowercase(), it.restarts) })
+                .map { Triple(WidgetModel.label(it.spec.name, apps, deploys).let { label -> if (it.spec.name in setOf("caddy", "sshd", "cloudflared", "ai-llama")) ctx.displayLabel(label) else label }, it.state.name.lowercase(), it.restarts) })
             status = WidgetModel.status(running, ServerService.active, services)
             url = dev.ips.firstOrNull()?.let { "http://$it:${Config(ctx).dashboardPort}" }
         }
@@ -176,7 +176,7 @@ class StatusWidget : AppWidgetProvider() {
          * when none is placed. Slow: not on the main thread.
          */
         fun refresh(context: Context) {
-            val ctx = context.applicationContext
+            val ctx = AppLocale.wrap(context.applicationContext, Config(context).language)
             val ids = ids(ctx)
             val clockIds = DockClockWidget.ids(ctx)
             if (ids.isEmpty() && clockIds.isEmpty()) return
@@ -214,8 +214,8 @@ class StatusWidget : AppWidgetProvider() {
             WidgetModel.Size.LARGE -> large(ctx, d, rows)
         }
 
-        private fun pill(v: RemoteViews, s: WidgetModel.Status) {
-            v.setTextViewText(R.id.status_label, s.label)
+        private fun pill(ctx: Context, v: RemoteViews, s: WidgetModel.Status) {
+            v.setTextViewText(R.id.status_label, ctx.displayLabel(s.label))
             v.setInt(R.id.status_dot, "setColorFilter", s.color)
         }
 
@@ -225,7 +225,7 @@ class StatusWidget : AppWidgetProvider() {
         /** Running: open the dashboard in the browser. Stopped: start the server. */
         private fun action(ctx: Context, v: RemoteViews, d: Data) {
             val running = d.running && d.url != null
-            v.setTextViewText(R.id.widget_action, if (d.running) "Dashboard" else if (ServerService.active) "Starting…" else "Start server")
+            v.setTextViewText(R.id.widget_action, if (d.running) ctx.getString(R.string.widget_dashboard) else if (ServerService.active) ctx.getString(R.string.settings_starting) else ctx.getString(R.string.widget_start_server))
             val intent = when {
                 running -> PendingIntent.getActivity(ctx, 1, Intent(Intent.ACTION_VIEW, Uri.parse(d.url)), PendingIntent.FLAG_IMMUTABLE)
                 d.running -> appIntent(ctx)
@@ -234,9 +234,9 @@ class StatusWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.widget_action, intent)
         }
 
-        private fun metrics(v: RemoteViews, d: Data, ram: Boolean) {
+        private fun metrics(ctx: Context, v: RemoteViews, d: Data, ram: Boolean) {
             v.setTextViewText(R.id.m_battery, WidgetModel.percent(d.dev.batteryPercent))
-            v.setTextViewText(R.id.m_battery_label, WidgetModel.batteryLabel(d.dev.batteryPercent, d.dev.charging))
+            v.setTextViewText(R.id.m_battery_label, ctx.displayLabel(WidgetModel.batteryLabel(d.dev.batteryPercent, d.dev.charging)))
             val cpuTemp = d.metrics?.optDouble("cpuTemp")?.takeIf { !it.isNaN() }
             v.setTextViewText(R.id.m_temp, WidgetModel.degrees(cpuTemp ?: d.dev.batteryTempC.toDouble()))
             v.setTextViewText(R.id.m_cpu, if (d.running) WidgetModel.percent(d.metrics?.optDouble("cpu")) else "—")
@@ -244,7 +244,7 @@ class StatusWidget : AppWidgetProvider() {
         }
 
         private fun small(ctx: Context, d: Data) = RemoteViews(ctx.packageName, R.layout.widget_status_small).apply {
-            pill(this, d.status)
+            pill(ctx, this, d.status)
             setTextViewText(R.id.widget_name, d.name)
             setTextViewText(R.id.m_battery, WidgetModel.percent(d.dev.batteryPercent))
             setTextViewText(R.id.m_battery_label, if (d.dev.charging) "⚡ ${WidgetModel.degrees(d.dev.batteryTempC.toDouble())}" else WidgetModel.degrees(d.dev.batteryTempC.toDouble()))
@@ -252,31 +252,31 @@ class StatusWidget : AppWidgetProvider() {
         }
 
         private fun medium(ctx: Context, d: Data, layout: Int) = RemoteViews(ctx.packageName, layout).apply {
-            pill(this, d.status)
+            pill(ctx, this, d.status)
             setTextViewText(R.id.widget_name, d.name)
-            metrics(this, d, false)
+            metrics(ctx, this, d, false)
             if (layout == R.layout.widget_status) {
-                setTextViewText(R.id.widget_summary, WidgetModel.summary(d.running, d.services))
+                setTextViewText(R.id.widget_summary, ctx.statusText(WidgetModel.summary(d.running, d.services)))
                 action(ctx, this, d)
             }
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
         }
 
         private fun large(ctx: Context, d: Data, rows: Int) = RemoteViews(ctx.packageName, R.layout.widget_status_large).apply {
-            pill(this, d.status)
+            pill(ctx, this, d.status)
             setTextViewText(R.id.widget_name, d.name)
-            metrics(this, d, true)
+            metrics(ctx, this, d, true)
             // Other cluster phones get rows too; this phone is already the header.
             val others = d.phones.filter { it.name != d.name }
             val (p, s) = WidgetModel.fit(others, d.services, rows)
             removeAllViews(R.id.widget_services)
             (p + s).forEach { addView(R.id.widget_services, row(ctx, it)) }
             val empty = !d.running || d.services.isEmpty()
-            setTextViewText(R.id.widget_services_label, if (p.isNotEmpty()) "Cluster & services" else "Services")
+            setTextViewText(R.id.widget_services_label, if (p.isNotEmpty()) ctx.getString(R.string.widget_cluster_services) else ctx.getString(R.string.widget_services))
             setViewVisibility(R.id.widget_services_label, if (p.isEmpty() && empty) View.GONE else View.VISIBLE)
             setViewVisibility(R.id.widget_message, if (empty) View.VISIBLE else View.GONE)
-            setTextViewText(R.id.widget_message, if (!d.running) "The server is stopped. Start it to bring your apps online."
-                else "Nothing is running yet. Turn on a module in the dashboard.")
+            setTextViewText(R.id.widget_message, if (!d.running) ctx.getString(R.string.widget_the_server_is_stopped_start_it_to)
+                else ctx.getString(R.string.widget_nothing_is_running_yet_turn_on_a))
             action(ctx, this, d)
             setOnClickPendingIntent(R.id.widget_dock, DockClockWidget.dockIntent(ctx))
             setOnClickPendingIntent(android.R.id.background, appIntent(ctx))
@@ -284,7 +284,7 @@ class StatusWidget : AppWidgetProvider() {
 
         private fun row(ctx: Context, r: WidgetModel.Row) = RemoteViews(ctx.packageName, R.layout.widget_row).apply {
             setTextViewText(R.id.row_name, r.name)
-            setTextViewText(R.id.row_detail, r.detail)
+            setTextViewText(R.id.row_detail, ctx.statusText(r.detail))
             setInt(R.id.row_dot, "setColorFilter", r.color)
         }
     }
@@ -305,7 +305,7 @@ class DockClockWidget : AppWidgetProvider() {
 
         internal fun views(ctx: Context, options: Bundle, status: WidgetModel.Status, battery: Int, charging: Boolean): RemoteViews {
             fun build(layout: Int) = RemoteViews(ctx.packageName, layout).apply {
-                setTextViewText(R.id.clock_status, WidgetModel.clockLine(status, battery, charging))
+                setTextViewText(R.id.clock_status, WidgetModel.clockLine(status.copy(label = ctx.displayLabel(status.label)), battery, charging).replace(" charging", " " + ctx.displayLabel("charging")))
                 setInt(R.id.status_dot, "setColorFilter", status.color)
                 setOnClickPendingIntent(android.R.id.background, dockIntent(ctx))
             }

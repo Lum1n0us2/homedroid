@@ -9,14 +9,14 @@ const html = fs.readFileSync('app/src/main/assets/dashboard.html', 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 const section = script.slice(script.indexOf('// ---- Dashboard copy'), script.indexOf('// ---- End dashboard copy'));
 
-function load(language, saved) {
-  const documentElement = {lang: 'en', dir: 'ltr'};
+function load(language, saved, appLanguage) {
+  const documentElement = {lang: 'en', dir: 'ltr', dataset: {appLanguage}};
   const body = {nodeType: 1, matches: () => false, closest: () => null, getAttribute: () => null, childNodes: [], firstElementChild: null};
   const observed = [];
   class MutationObserver { constructor() {} observe(...a) { observed.push(a); } takeRecords() { return []; } }
   const ctx = vm.createContext({navigator: {language}, localStorage: {getItem: () => saved ?? null}, MutationObserver,
     document: {documentElement, body, title: 'Homedroid'}, Intl});
-  const api = vm.runInContext(`${section}\n({DASH, DASH_ROWS, DASH_LOCALES, dashLocale, t, i18nTree})`, ctx);
+  const api = vm.runInContext(`${section}\n({DASH, DASH_ROWS, DASH_KO, DASH_LOCALES, dashLocale, t, i18nTree})`, ctx);
   return {...api, documentElement, observed};
 }
 const base = load('en');
@@ -25,7 +25,7 @@ const tags = s => (String(s).match(/<\/?[a-z0-9]+>/g) || []).sort().join(',');
 const cells = cell => typeof cell === 'string' ? [cell] : Object.values(cell);
 
 test('every catalogue row has one cell per locale, with the same placeholders and markup', () => {
-  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru']);
+  assert.deepEqual([...base.DASH_LOCALES], ['pt-BR', 'ar', 'ru', 'ko']);
   assert.ok(base.DASH_ROWS.length > 800, 'the catalogue is populated');
   const seen = new Set();
   for (const row of base.DASH_ROWS) {
@@ -47,10 +47,40 @@ test('the dashboard language follows the saved choice or the browser, and unknow
   const pick = (l, saved) => base.dashLocale(l, saved === undefined ? null : saved);
   assert.equal(pick('pt-BR'), 'pt-BR'); assert.equal(pick('pt-PT'), 'pt-BR');
   assert.equal(pick('ar-EG'), 'ar'); assert.equal(pick('ru-RU'), 'ru');
+  assert.equal(pick('ko-KR'), 'ko'); assert.equal(pick('ko_KR'), 'ko');
+  assert.equal(pick('en-US', 'ko'), 'ko');
+  assert.equal(load('ko').t('Desktop & MacroPads'), '데스크톱 및 매크로 패드');
+  assert.equal(load('ko').t('Delete %1?', 'Archive'), 'Archive 삭제할까요?');
   assert.equal(pick('en-US'), 'en'); assert.equal(pick('fr'), 'en');
   // No Spanish or Traditional Chinese catalogue yet: they fall back to English instead of a partial page.
   assert.equal(pick('es-MX'), 'en'); assert.equal(pick('zh-TW'), 'en'); assert.equal(pick('zh-CN'), 'en');
   assert.equal(pick('en-US', 'ru'), 'ru');
+});
+
+test('a saved browser language overrides the Korean phone preference', () => {
+  assert.equal(load('en', null, 'ko').t('Save'), '저장');
+  assert.equal(load('ko', 'en', 'ko').t('Save'), 'Save');
+  assert.equal(load('en', 'ru', 'ko').t('Save'), 'Сохранить');
+});
+
+test('Korean additions preserve placeholders and markup without overriding other rows', () => {
+  const keys = new Set(base.DASH_ROWS.map(row => row[0]));
+  for (const [key, value] of base.DASH_KO) {
+    assert.ok(!keys.has(key), `duplicate key ${key}`);
+    keys.add(key);
+    assert.ok(value.trim(), key);
+    assert.equal(tags(value), tags(key), key);
+    assert.equal(ph(value), ph(key), key);
+  }
+});
+
+test('all bundled apps have a Korean description and resource note on the dashboard', () => {
+  const source = script.slice(script.indexOf('const localizedModules = {'), script.indexOf('const APP_LOGIN_COPY = {'));
+  const modules = vm.runInNewContext(source + '\nlocalizedModules');
+  for (const {id} of JSON.parse(fs.readFileSync('app/src/main/assets/apps.json', 'utf8'))) {
+    assert.match(modules[id]?.ko?.description, /[가-힣]/, id);
+    assert.match(modules[id]?.ko?.note, /[가-힣]/, id);
+  }
 });
 
 test('t() translates, fills placeholders, falls back to English and picks plural forms', () => {
@@ -77,7 +107,7 @@ test('Arabic switches the page to right to left, others stay left to right', () 
 });
 
 test('page titles, navigation and section blurbs in the static markup all have rows', () => {
-  const body = html.slice(html.indexOf('<body'), html.indexOf('<script>\n'));
+  const body = html.slice(html.indexOf('<body'), html.indexOf('<script>'));
   const texts = new Set();
   for (const m of body.matchAll(/<(?:h1|h2|a|button|b)\b[^>]*>([^<>]{3,80})</g)) texts.add(m[1].replace(/&amp;/g, '&').trim());
   for (const m of body.matchAll(/class="sub"[^>]*>([^<>]{10,300})</g)) texts.add(m[1].replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim());
