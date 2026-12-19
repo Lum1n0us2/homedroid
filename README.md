@@ -336,8 +336,11 @@ black themes. An idle Overview can become a dim, drifting clock. App lock protec
 interface with a PIN or biometrics.
 
 **Languages.** The phone app starts in English. Its Overview, Settings, shared chrome and app-lock
-screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish
-and Russian.
+screens are also available in Brazilian Portuguese, Arabic, Traditional Chinese (Taiwan), Spanish,
+Russian and Korean. On the phone, select **Settings → Language → 한국어** or choose **System default**
+on a Korean phone. App search, selected module dialogs and permission explanations also have Korean
+translations. The web dashboard, Direct Share, most of the app library and the full Dock and
+MacroPads screens do not have Korean translations.
 Arabic uses a right-to-left layout. Choose **Settings → Language** to switch languages or follow
 the phone. English is the source catalogue and fallback. Direct Share, module search, selected module dialogs and the
 Battery guard and IR blaster pages, the Settings Diagnostics card and the "Keep logs in memory only" setting follow the browser language in English, Brazilian Portuguese, Arabic and Russian. Most of
@@ -1004,6 +1007,12 @@ native/build-all.sh
 ./gradlew assembleRelease
 adb install app/build/outputs/apk/release/app-arm64-v8a-release.apk
 ```
+
+To install the fork alongside the upstream app, pass `-PkoreanApk=true` to Gradle, for example
+`./gradlew assembleRelease -PkoreanApk=true` after the native build. This optional build uses
+`dev.homedroid.ko` (Homedroid KO) and its own app data. Both builds start in English and offer
+Korean. Do not run two servers on the same ports. Keep the signing key for future updates.
+The upstream APK cannot update this separate package.
 
 On Windows, `tools/dev.ps1` selects already-installed project-local tools. Native build scripts accept ABI
 arguments, for example `native/build-ffmpeg.sh arm64-v8a`. To sign with your own key, copy

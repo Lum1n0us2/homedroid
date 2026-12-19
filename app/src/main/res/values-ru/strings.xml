@@ -177,7 +177,7 @@
     <string name="lock_use_pin">Использовать PIN</string>
 
     <string name="settings_language">Язык</string>
-    <string name="settings_language_body">Язык главных экранов приложения на телефоне. По умолчанию выбран английский; также доступны Português (Brasil), العربية, 繁體中文（台灣）, Español и Русский. Панель управления и справочные страницы пока на английском, часть экранов телефона ещё не переведена.</string>
+    <string name="settings_language_body">Язык главных экранов приложения на телефоне. По умолчанию выбран английский; также доступны Português (Brasil), 한국어, العربية, 繁體中文（台灣）, Español и Русский. Панель управления и справочные страницы пока на английском, часть экранов телефона ещё не переведена.</string>
     <string name="settings_language_follows">Системный вариант следует за телефоном (%1$s).</string>
     <string name="settings_language_system">Системный</string>
     <string name="settings_language_english">English</string>
@@ -186,6 +186,7 @@
     <string name="settings_language_chinese">繁體中文（台灣）</string>
     <string name="settings_language_spanish">Español</string>
     <string name="settings_language_russian">Русский</string>
+    <string name="settings_language_korean">한국어</string>
     <string name="settings_display">Экран</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_body">Чёрный OLED экономит заряд и щадит OLED-экраны</string>

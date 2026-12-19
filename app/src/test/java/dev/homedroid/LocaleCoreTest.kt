@@ -101,8 +101,24 @@ class LocaleCoreTest {
         assertEquals("8022", String.format(followed, "%1\$d", 8022))
     }
 
+    @Test fun koreanFollowsThePhoneOrCanBePinned() {
+        for (input in listOf("ko", "ko-KR", "KO_kr", "ko-KP", " Korean ", "한국어")) {
+            assertEquals(LocaleCore.KOREAN, LocaleCore.normalize(input))
+            assertEquals("ko", LocaleCore.tag(input))
+            assertTrue(LocaleCore.pinned(input))
+        }
+        assertTrue(LocaleCore.supported("ko"))
+        assertTrue(LocaleCore.supported("ko-KR"))
+        assertEquals(LocaleCore.KOREAN, LocaleCore.effective(LocaleCore.SYSTEM, Locale.KOREA))
+        assertNull(LocaleCore.followed(Locale.KOREA))
+        assertEquals(LocaleCore.KOREAN, LocaleCore.effective("ko", Locale.ENGLISH))
+        assertEquals(LocaleCore.ENGLISH, LocaleCore.effective(LocaleCore.DEFAULT, Locale.KOREA))
+        assertEquals(LocaleCore.SYSTEM, LocaleCore.normalize("koi"))
+        assertFalse(LocaleCore.supported("koi"))
+    }
+
     @Test fun offeredKeepsAStableOrder() {
-        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN), LocaleCore.offered)
+        assertEquals(listOf(LocaleCore.SYSTEM, LocaleCore.ENGLISH, LocaleCore.PORTUGUESE_BRAZIL, LocaleCore.ARABIC, LocaleCore.TRADITIONAL_CHINESE, LocaleCore.SPANISH, LocaleCore.RUSSIAN, LocaleCore.KOREAN), LocaleCore.offered)
     }
 
     @Test fun englishIsTheDefaultAndPortugueseBrazilRemainsSelectable() {

@@ -32,19 +32,33 @@ val releaseKey: Map<String, String>? = run {
     }
 }
 
+// The fork can be installed alongside upstream without sharing its data or signing key.
+val koreanApk = providers.gradleProperty("koreanApk").orNull == "true"
+
 android {
     namespace = "dev.homedroid"
     compileSdk = 36
 
     defaultConfig {
         // Hardware checks can run beside the release install without replacing its data.
-        applicationId = if (providers.gradleProperty("cameraTest").orNull == "true") "dev.homedroid.cameratest" else "dev.homedroid"
+        applicationId = when {
+            providers.gradleProperty("cameraTest").orNull == "true" -> "dev.homedroid.cameratest"
+            koreanApk -> "dev.homedroid.ko"
+            else -> "dev.homedroid"
+        }
         minSdk = 26
         targetSdk = 36
         // Reserve ten Android version codes per release (2.0.1 = 20010, 0.9.9 = 9090).
         versionCode = 20010
         versionName = "2.0.1"
         testInstrumentationRunner = "dev.homedroid.CameraHardwareTest"
+    }
+
+    if (koreanApk) {
+        for (variant in listOf("debug", "release")) {
+            sourceSets.getByName(variant).res.directories.add("src/korean/res")
+            sourceSets.getByName(variant).manifest.srcFile("src/korean/AndroidManifest.xml")
+        }
     }
 
     signingConfigs {

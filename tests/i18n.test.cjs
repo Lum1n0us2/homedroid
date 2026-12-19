@@ -1,4 +1,4 @@
-// Localization guards: the English catalogue is the key set; Brazilian Portuguese and Arabic
+// Localization guards: the English catalogue is the key set; all other languages
 // must translate every key without changing placeholders. Migrated screens must not carry
 // hardcoded UI text. See docs/i18n.md.
 "use strict";
@@ -14,6 +14,7 @@ const AR = path.join(root, "app/src/main/res/values-ar/strings.xml");
 const ZH_TW = path.join(root, "app/src/main/res/values-zh-rTW/strings.xml");
 const ES = path.join(root, "app/src/main/res/values-es/strings.xml");
 const RU = path.join(root, "app/src/main/res/values-ru/strings.xml");
+const KO = path.join(root, "app/src/main/res/values-ko/strings.xml");
 
 function read(file) {
   return fs.readFileSync(file, "utf8");
@@ -166,6 +167,39 @@ test("Russian plurals use the locale's categories", () => {
   assertPluralCatalog(catalog(read(EN)).plurals, catalog(read(RU)).plurals, "ru");
 });
 
+test("Korean matches every source key, argument, line break and plural", () => {
+  const en = catalog(read(EN));
+  const ko = catalog(read(KO));
+  assert.deepEqual([...ko.strings.keys()].sort(), [...en.strings.keys()].sort());
+  for (const [key, body] of ko.strings) {
+    const original = en.strings.get(key);
+    assert.ok(body.trim().length > 0, key);
+    assert.deepEqual(placeholders(body), placeholders(original), key);
+    assert.deepEqual(body.match(/\\n|%%/g), original.match(/\\n|%%/g), key);
+  }
+  assertPluralCatalog(en.plurals, ko.plurals, "ko");
+  for (const [key, forms] of ko.plurals) assert.deepEqual([...forms.keys()], ["other"], key);
+});
+
+test("Korean is readable in the language picker in every language", () => {
+  for (const file of [EN, PT, AR, ZH_TW, ES, RU, KO]) {
+    assert.equal(catalog(read(file)).strings.get("settings_language_korean"), "한국어", file);
+  }
+  const settings = read(path.join(root, "app/src/main/java/dev/homedroid/SettingsActivity.kt"));
+  assert.match(settings, /LocaleCore\.KOREAN -> getString\(R\.string\.settings_language_korean\)/);
+});
+
+test("Korean widget labels and descriptions cover the separate widget catalogue", () => {
+  const labels = (file) => catalog(read(path.join(path.dirname(file), "widget.xml"))).strings;
+  const en = labels(EN);
+  const ko = labels(KO);
+  assert.deepEqual([...ko.keys()].sort(), [...en.keys()].sort());
+  for (const [key, body] of ko) {
+    assert.ok(body.trim().length > 0, key);
+    assert.deepEqual(placeholders(body), placeholders(en.get(key)), key);
+  }
+});
+
 test("Arabic is laid out right to left with digits that can be typed elsewhere", () => {
   const manifest = read(path.join(root, "app/src/main/AndroidManifest.xml"));
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
@@ -186,7 +220,7 @@ test("navigation uses the target activity as the selected tab identity", () => {
 test("language preference only offers shipped catalogues", () => {
   const core = read(path.join(root, "app/src/main/java/dev/homedroid/LocaleCore.kt"));
   const config = read(path.join(root, "app/src/main/java/dev/homedroid/Config.kt"));
-  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN\)/);
+  assert.match(core, /val offered = listOf\(SYSTEM, ENGLISH, PORTUGUESE_BRAZIL, ARABIC, TRADITIONAL_CHINESE, SPANISH, RUSSIAN, KOREAN\)/);
   assert.match(core, /const val DEFAULT = ENGLISH/);
   assert.match(config, /prefs\.getString\("language", LocaleCore\.DEFAULT\)/);
   assert.ok(fs.existsSync(PT), "values-pt-rBR/strings.xml is missing");
@@ -197,6 +231,7 @@ test("language preference only offers shipped catalogues", () => {
   assert.match(core, /const val SPANISH = "es"/);
   assert.ok(fs.existsSync(RU), "values-ru/strings.xml is missing");
   assert.match(core, /const val RUSSIAN = "ru"/);
+  assert.match(core, /const val KOREAN = "ko"/);
 });
 
 test("migrated screens carry no hardcoded UI text", () => {
