@@ -57,6 +57,27 @@ class AiCoreTest {
         assertEquals(listOf("a", "b"), AiCore.chatModels("compatible", listOf("b", "a", "a")))
     }
 
+    @Test fun geminiListsAvailableGemmaChatModelsOnce() {
+        val ids = listOf("models/gemini-2.5-flash", "models/gemma-4-31b-it", "gemma-4-31b-it",
+            "gemma-4-26b-a4b-it", "models/gemma-3-12b-it", "models/gemma-3n-e4b-it",
+            "models/embeddinggemma-300m", "models/gemma-embedding", "models/gemini-2.5-flash-preview-tts")
+        assertEquals(listOf("gemini-2.5-flash", "gemma-3-12b-it", "gemma-3n-e4b-it",
+            "gemma-4-26b-a4b-it", "gemma-4-31b-it"), AiCore.chatModels("gemini", ids))
+        assertTrue(AiCore.chatModels("openai", ids).isEmpty())
+    }
+
+    @Test fun gemmaOnlyRefreshReachesTheDashboardAndRoutesToGoogle() {
+        val google = Provider("gemini-2", "gemini", "Google Gemini", AiCore.baseUrl("gemini", ""), "test-key", emptyList())
+        val refreshed = google.withModels(AiCore.chatModels(google.type, listOf("models/gemma-4-31b-it")))
+        val saved = Provider.from(refreshed.toStored())
+        val model = saved.toPublic().getJSONArray("models").getString(0)
+        assertEquals("gemma-4-31b-it", model)
+        val target = AiCore.resolve("${saved.id}/$model", listOf(saved), null, false, false, "")
+        assertEquals("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", target.url)
+        assertEquals("gemma-4-31b-it", target.model)
+        assertFalse(target.local)
+    }
+
     @Test fun addressesAndIds() {
         assertEquals("https://generativelanguage.googleapis.com/v1beta/openai", AiCore.baseUrl("gemini", "ignored"))
         assertTrue(AiCore.validBaseUrl("http://192.168.1.10:11434/v1"))

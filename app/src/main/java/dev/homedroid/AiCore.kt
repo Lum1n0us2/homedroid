@@ -141,7 +141,11 @@ object AiCore {
         return when (type) {
             "openai" -> clean.filter { Regex("^(gpt-|o\\d|chatgpt-)").containsMatchIn(it) &&
                 !Regex("audio|realtime|tts|transcribe|image|embedding|search|instruct|moderation").containsMatchIn(it) }
-            "gemini" -> clean.filter { it.startsWith("gemini") && !Regex("embedding|image|tts|live|aqa").containsMatchIn(it) }
+            "gemini" -> {
+                // Google's OpenAI-compatible endpoint lists both Gemini and hosted Gemma models.
+                val nonChat = Regex("embedding|image|tts|live|aqa")
+                clean.filter { (it.startsWith("gemini") || it.startsWith("gemma-")) && !nonChat.containsMatchIn(it) }
+            }
             else -> clean
         }.sorted()
     }
