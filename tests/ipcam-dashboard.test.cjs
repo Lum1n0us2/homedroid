@@ -202,6 +202,34 @@ test('saved rotation combines with sensor orientation', async () => {
   assert.equal(t.element('#liveFrame').style.aspectRatio, '480 / 640');
 });
 
+test('live frames follow the phone immediately, even when a status poll still reports portrait', async () => {
+  let sent = 0;
+  const t = setup({AbortController, createImageBitmap: async () => ({width: 640, height: 480, close() {}}),
+    fetch: async () => {
+      if (sent++ === 2) { t.run('live.gen++'); return {status: 204}; }
+      return {status: 200, headers: {get: k => k === 'X-Frame' ? String(sent) : sent === 1 ? '90' : '0'}, blob: async () => ({})};
+    }});
+  const canvas = t.element('#liveImg'), seen = [];
+  canvas.getContext = () => ({drawImage() {seen.push(canvas.style.transform);}, clearRect() {}});
+  await t.run("live.id = '0'; live.gen = 1; liveLoop(1)");
+  assert.match(seen[1], /rotate\(90deg\)/);
+  t.run("cameraState = {live:'0', armed:true, cameras:[{id:'0', rotation:90, settings:{rotation:180}}]}; renderLive(cameraState)");
+  assert.match(canvas.style.transform, /rotate\(0deg\)/);
+  assert.equal(t.element('#liveFrame').style.aspectRatio, '640 / 480');
+  t.run('closeLive(false)');
+  assert.equal(t.run('live.rotation'), null);
+});
+
+test('wall tiles use each frame angle once and support older phones without rotation headers', () => {
+  const t = setup();
+  for (const [raw, degrees] of [['0', 0], ['90', 90], ['180', 180], ['270', 270], [null, 270], ['', 270], ['45', 270], ['-90', 270]]) {
+    const canvas = t.element('#tile'); canvas.width = 640; canvas.height = 480;
+    t.run("fitCanvas($('#tile'), {clientWidth:640,clientHeight:480}, cameraRotation({rotation:90, settings:{rotation:180}}, frameRotation({get:()=>" + JSON.stringify(raw) + "})))");
+    assert.equal(canvas.style.transform, 'translate(-50%, -50%) rotate(' + degrees + 'deg)');
+    assert.equal(canvas.style.width, degrees % 180 ? '480px' : '640px');
+  }
+});
+
 test('live canvas keeps the current frame visible until decoding completes', async () => {
   let decode, closed = 0, draws = 0;
   const t = setup({AbortController, createImageBitmap: () => new Promise(resolve => decode = resolve),

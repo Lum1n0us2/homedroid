@@ -672,6 +672,7 @@ test('mock camera provides decodable media, state transitions, audio chunks and 
   assert.equal((await f.request('camera')).data.cameras[0].settings.rotation, 180);
   await f.request('camera/live/start', 'POST', {id: '0'});
   const frame = await fetch(f.base + '/api/camera/live/frame', {headers: {Authorization: 'Bearer demo'}});
+  assert.equal(frame.headers.get('x-frame-rotation'), '270');
   assert.equal(frame.status, 200); assert.equal(frame.headers.get('x-frame'), '1'); assert.equal(Buffer.from(await frame.arrayBuffer()).subarray(1, 4).toString(), 'PNG');
   await f.request('camera/photo', 'POST', {id: '0'}); await sleep(30);
   const c = (await f.request('camera')).data; assert.equal(c.files.length, 4);

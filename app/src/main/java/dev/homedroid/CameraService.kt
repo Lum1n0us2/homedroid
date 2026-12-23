@@ -20,6 +20,7 @@ import android.media.MediaRecorder
 import android.util.Range
 import android.util.Size
 import android.os.*
+import android.view.OrientationEventListener
 import android.view.Surface
 import android.speech.tts.TextToSpeech
 import org.json.JSONObject
@@ -51,7 +52,15 @@ class CameraService : Service() {
             try { arm(ctx) } catch (e: Exception) { Jobs.line("Camera could not be armed again: ${e.message}") }
         }
         fun directory(ctx: Context) = File(ctx.filesDir, "camera").apply { mkdirs() }
+        private fun rotationFor(c: CameraCharacteristics): CameraRotationCore {
+            val facing = c.get(CameraCharacteristics.LENS_FACING)
+            return CameraRotationCore(c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0,
+                facing == CameraCharacteristics.LENS_FACING_FRONT,
+                facing != CameraCharacteristics.LENS_FACING_FRONT && facing != CameraCharacteristics.LENS_FACING_BACK)
+        }
+
         fun cameras(ctx: Context): List<JSONObject> {
+            val turn = instance?.deviceTurn ?: 0
             val manager = ctx.getSystemService(CameraManager::class.java)
             return manager.cameraIdList.map { id ->
                 val c = manager.getCameraCharacteristics(id)
@@ -62,8 +71,8 @@ class CameraService : Service() {
                 }
                 JSONObject().put("id", id).put("name", "$facing camera ($id)")
                     .put("flash", c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true)
-                    // The live view is sent as the sensor delivers it; the page rotates (and mirrors) it.
-                    .put("rotation", c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0)
+                    // Older dashboards add the manual offset to this value on each status poll.
+                    .put("rotation", rotationFor(c).degrees(turn))
                     .put("front", facing == "Front")
                     .put("settings", CameraPreferences(ctx).get(id).json())
             }
@@ -98,7 +107,10 @@ class CameraService : Service() {
     private var liveActive = false
     private var liveTorch = false
     private val frameLock = Object()
-    private var frame: ByteArray? = null
+    data class LiveFrame(val sequence: Long, val jpeg: ByteArray, val rotation: Int)
+    private var frame: LiveFrame? = null
+    @Volatile private var deviceTurn: Int? = null
+    private var orientationListener: OrientationEventListener? = null
     private var frameSeq = 0L
     @Volatile private var lastViewer = 0L
     private var lastFrameAt = 0L
@@ -138,6 +150,16 @@ class CameraService : Service() {
             wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "homedroid:camera")
                 .apply { setReferenceCounted(false); acquire() }
+            // Read gravity while IPCam is armed, even when the screen is locked to portrait.
+            val listener = object : OrientationEventListener(this, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) {
+                override fun onOrientationChanged(orientation: Int) {
+                    deviceTurn = CameraRotationCore.quadrant(deviceTurn, orientation)
+                }
+            }
+            if (listener.canDetectOrientation()) {
+                orientationListener = listener
+                listener.enable()
+            }
             instance = this
             speech = TextToSpeech(this) { speechReady = it == TextToSpeech.SUCCESS }
             monitorWanted = preferences.monitorId?.takeIf { it in manager.cameraIdList }
@@ -304,7 +326,7 @@ class CameraService : Service() {
         try {
             val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
                 ?: error("No supported camera outputs")
-            val orientation = characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+            val lens = rotationFor(characteristics)
             val surfaces = mutableListOf<Surface>()
             val surface: Surface
             if (video) {
@@ -318,7 +340,7 @@ class CameraService : Service() {
                     setVideoSize(size.width, size.height)
                     setVideoFrameRate(options.fps)
                     setVideoEncodingBitRate((size.width.toLong() * size.height * options.fps / 5).coerceIn(150_000, 8_000_000).toInt())
-                    setOrientationHint((orientation + options.rotation) % 360)
+                    setOrientationHint(lens.degrees(deviceTurn ?: 0, options.rotation))
                     setMaxDuration(options.clipSeconds * 1000)
                     val maxBytes = minOf(1024L * 1024 * 1024, preferences.quotaMb * 1024L * 1024 - store.used(), directory(this@CameraService).usableSpace - 64L * 1024 * 1024)
                     check(maxBytes >= 1024 * 1024) { "Not enough recording space" }
@@ -335,7 +357,7 @@ class CameraService : Service() {
                 if (liveWanted != null) {
                     val live = liveSize(map)
                     previewReader = ImageReader.newInstance(live.width, live.height, ImageFormat.YUV_420_888, 2).apply {
-                        setOnImageAvailableListener(::onPreviewFrame, handler)
+                        setOnImageAvailableListener({ onPreviewFrame(it, lens) }, handler)
                     }
                     surfaces += previewReader!!.surface
                 }
@@ -365,7 +387,7 @@ class CameraService : Service() {
                     .minByOrNull { kotlin.math.abs(it.width.toLong() * it.height - 640L * 480) }
                     ?: error("Photo metering is unsupported")
                 previewReader = ImageReader.newInstance(previewSize.width, previewSize.height, ImageFormat.YUV_420_888, 2).apply {
-                    setOnImageAvailableListener(::onPreviewFrame, handler)
+                    setOnImageAvailableListener({ onPreviewFrame(it, lens) }, handler)
                 }
                 surfaces += previewReader!!.surface
             }
@@ -389,7 +411,7 @@ class CameraService : Service() {
                                         set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                                         set(CaptureRequest.FLASH_MODE, if (flash) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
                                         if (video) set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange(characteristics, options.fps))
-                                        if (!video) set(CaptureRequest.JPEG_ORIENTATION, (orientation + options.rotation) % 360)
+                                        if (!video) set(CaptureRequest.JPEG_ORIENTATION, lens.degrees(deviceTurn ?: 0, options.rotation))
                                     }.build()
                                     if (video) {
                                         s.setRepeatingRequest(request, null, handler)
@@ -574,6 +596,7 @@ class CameraService : Service() {
         val characteristics = manager.getCameraCharacteristics(id)
         val map = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: error("No supported camera outputs")
         val size = liveSize(map)
+        val lens = rotationFor(characteristics)
         val options = preferences.get(id)
         val fps = fpsRange(characteristics, options.fps)
         actualFps = fps
@@ -584,14 +607,14 @@ class CameraService : Service() {
         liveActive = true
         selected = id
         val reader = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2).apply {
-            setOnImageAvailableListener(::onPreviewFrame, handler)
+            setOnImageAvailableListener({ onPreviewFrame(it, lens) }, handler)
         }
         previewReader = reader
         if (monitorWanted == id && options.mode == "motion") {
             val videoSizes = map.getOutputSizes(MediaRecorder::class.java).orEmpty()
             val videoSize = chooseSize(videoSizes, options.resolution)
             motionRecorder = MotionRecorder(directory(this), store, handler, options, videoSize.width, videoSize.height,
-                ((characteristics.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0) + options.rotation) % 360) { fail(it) }
+                { lens.degrees(deviceTurn ?: 0, options.rotation) }) { fail(it) }
         }
         val surfaces = listOfNotNull(reader.surface, motionRecorder?.surface)
         notifyState(if (monitorWanted == id) localized.getString(R.string.camera_continuous_monitoring_on_camera, id) else localized.getString(R.string.camera_live_view_on_camera, id))
@@ -628,7 +651,7 @@ class CameraService : Service() {
     }
 
     /** Turns preview frames into JPEGs for the live view, about 10 a second, and only while someone watches. */
-    private fun onPreviewFrame(source: ImageReader) {
+    private fun onPreviewFrame(source: ImageReader, lens: CameraRotationCore) {
         val image = runCatching { source.acquireLatestImage() }.getOrNull() ?: return
         image.use {
             if (source !== previewReader) return
@@ -648,8 +671,12 @@ class CameraService : Service() {
             val options = preferences.get(selected ?: "0")
             if (liveWanted == null || now - lastViewer > VIEWER_TIMEOUT_MS || now - lastFrameAt < 1000 / options.fps) return
             lastFrameAt = now
+            val rotation = lens.degrees(deviceTurn ?: 0, options.rotation)
             val jpeg = runCatching { jpeg(it) }.getOrNull() ?: return
-            synchronized(frameLock) { frame = jpeg; frameSeq++; frameLock.notifyAll() }
+            synchronized(frameLock) {
+                frame = LiveFrame(++frameSeq, jpeg, rotation)
+                frameLock.notifyAll()
+            }
         }
     }
 
@@ -678,17 +705,18 @@ class CameraService : Service() {
      * The next live frame after [after], waiting up to a second for one; null if none came.
      * The page asks again as soon as it has shown a frame, so it gets as many as it can show.
      */
-    fun nextFrame(after: Long): Pair<Long, ByteArray>? {
+    fun nextFrame(after: Long): LiveFrame? {
         lastViewer = SystemClock.elapsedRealtime()
         synchronized(frameLock) {
             if (frameSeq == after && !closing) frameLock.wait(1000)
-            val f = frame
-            return if (frameSeq == after || f == null) null else frameSeq to f
+            return frame?.takeUnless { it.sequence == after }
         }
     }
 
     override fun onDestroy() {
         closing = true
+        orientationListener?.disable()
+        orientationListener = null
         synchronized(frameLock) { frameLock.notifyAll() }
         speech?.stop()
         speech?.shutdown()

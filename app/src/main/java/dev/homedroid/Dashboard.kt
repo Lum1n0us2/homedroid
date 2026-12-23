@@ -1259,8 +1259,9 @@ class Dashboard(private val ctx: Context) {
         }
         if (r.method == "GET" && seg == listOf("live", "frame")) {
             val live = service ?: return Response.error(409, "Enable IPCam access in the phone app")
-            val (seq, jpeg) = live.nextFrame(r.query["after"]?.toLongOrNull() ?: -1) ?: return Response(204, byteArrayOf())
-            return Response(200, jpeg, "image/jpeg", mapOf("X-Frame" to seq.toString(), "Cache-Control" to "no-store"))
+            val (seq, jpeg, rotation) = live.nextFrame(r.query["after"]?.toLongOrNull() ?: -1) ?: return Response(204, byteArrayOf())
+            return Response(200, jpeg, "image/jpeg", mapOf("X-Frame" to seq.toString(),
+                "X-Frame-Rotation" to rotation.toString(), "Cache-Control" to "no-store"))
         }
         if (r.method == "POST" && seg == listOf("settings") && service == null) {
             return try {

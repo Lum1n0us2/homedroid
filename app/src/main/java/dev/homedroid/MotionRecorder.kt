@@ -14,7 +14,7 @@ import java.util.UUID
 /** Hardware encoding stays on one surface. Idle samples are discarded, never written to disk. */
 class MotionRecorder(
     private val dir: File, private val store: CaptureStore, private val handler: Handler,
-    private val options: CameraOptions, width: Int, height: Int, private val rotation: Int,
+    private val options: CameraOptions, width: Int, height: Int, private val rotation: () -> Int,
     private val onError: (String) -> Unit,
 ) {
     private val codec = MediaCodec.createEncoderByType("video/avc")
@@ -80,7 +80,8 @@ class MotionRecorder(
                     output = File(dir, "${System.currentTimeMillis()}-${UUID.randomUUID()}.mp4.partial")
                     val writer = MediaMuxer(output!!.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
                     try { writer.apply {
-                        setOrientationHint(rotation)
+                        // Each clip has its own fixed MP4 orientation, chosen on its first keyframe.
+                        setOrientationHint(rotation())
                         track = addTrack(format!!)
                         start()
                     } } catch (e: Exception) { writer.release(); throw e }

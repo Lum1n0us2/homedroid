@@ -312,7 +312,10 @@ function createMockServer({log = console.warn, jobStepMs = 350, delayMs = 800, s
     if (method === 'GET' && action === 'live/frame') {
       await new Promise(resolve => later(resolve, 180));
       if (!c.live && !c.monitor.id) return send(res, Buffer.alloc(0), 204);
-      return send(res, F.frame(++c.frame, p.variant === 'self' ? 0 : 40), 200, {'Content-Type': 'image/png', 'X-Frame': String(c.frame)});
+      const cam = c.cameras.find(x => x.id === (c.live || c.monitor.id));
+      const rotation = (cam.rotation + c.settings[cam.id].rotation) % 360;
+      return send(res, F.frame(++c.frame, p.variant === 'self' ? 0 : 40), 200,
+        {'Content-Type': 'image/png', 'X-Frame': String(c.frame), 'X-Frame-Rotation': String(rotation)});
     }
     if (method !== 'POST') return false;
     if (!['photo', 'record', 'stop', 'torch', 'live/start', 'live/stop', 'microphone/start', 'microphone/stop', 'announce', 'settings', 'storage', 'monitor/start', 'monitor/stop'].includes(action)) return false;

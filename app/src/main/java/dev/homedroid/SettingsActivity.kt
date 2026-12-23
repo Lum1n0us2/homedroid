@@ -57,7 +57,7 @@ class SettingsActivity : MobileActivity() {
         cfg = Config(this)
         val page = design.page(SettingsActivity::class.java, getString(R.string.nav_settings))
 
-        // The dashboard follows the browser locale.
+        // Korean sets the dashboard default unless a browser has its own override.
         val language = design.group(page, getString(R.string.settings_language))
         language.item(design.listRow(Icon.Globe, getString(R.string.settings_language),
             value = languageName(cfg.language)) {

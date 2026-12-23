@@ -3,6 +3,8 @@ package dev.homedroid
 import android.content.Intent
 import android.app.Activity
 import android.app.Instrumentation
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
 import android.media.MediaMetadataRetriever
 import android.os.Handler
 import android.os.Bundle
@@ -18,9 +20,19 @@ import java.util.concurrent.TimeUnit
 @Suppress("DEPRECATION")
 class CameraHardwareTest : Instrumentation() {
     private val instrumentation get() = this
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var testTurns = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        testTurns = arguments?.getString("turns") == "true"
+        start()
+    }
     override fun onStart() {
         try {
+            if (testTurns) {
+                testLiveTurns()
+                finish(Activity.RESULT_OK, Bundle().apply { putString("stream", "\nOK (live camera turns)\n") })
+                return
+            }
             testDashboardAuthProtectsEveryCameraRoute()
             testNativeDaemonsAndSshDeadline()
             testContinuousMonitoringAndPlayableBoundedMotionClips()
@@ -96,6 +108,48 @@ class CameraHardwareTest : Instrumentation() {
         assertEquals(200, request("/api/logout", "POST", extra = mapOf("cookie" to cookie)).status)
         assertEquals(401, request("/api/camera", extra = mapOf("cookie" to cookie)).status)
     }
+    /** Optional interactive test. Hold the phone upright at the start and follow the prompts. */
+    private fun testLiveTurns() {
+        val ctx = targetContext
+        check(ctx.packageName == "dev.homedroid.cameratest")
+        Config(ctx).apply { cameraEnabled = true; autostart = false }
+        val activity = startActivitySync(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            runOnMainSync { CameraService.arm(ctx) }
+            await { CameraService.instance != null }
+            val service = CameraService.instance!!
+            val manager = ctx.getSystemService(CameraManager::class.java)
+            val generation = CameraService::class.java.getDeclaredField("generation").apply { isAccessible = true }
+            val lenses = manager.cameraIdList.map { it to manager.getCameraCharacteristics(it) }
+                .filter { it.second.get(CameraCharacteristics.LENS_FACING) in listOf(
+                    CameraCharacteristics.LENS_FACING_FRONT, CameraCharacteristics.LENS_FACING_BACK) }
+                .distinctBy { it.second.get(CameraCharacteristics.LENS_FACING) }
+            check(lenses.isNotEmpty())
+            for ((id, lens) in lenses) {
+                val sensor = lens.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 0
+                val sign = if (lens.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT) -1 else 1
+                val offset = CameraPreferences(ctx).get(id).rotation
+                command(service, "live/start", JSONObject().put("id", id))
+                val initial = generation.getInt(service)
+                var sequence = -1L
+                for (turn in listOf(0, 270, 180, 90, 0)) {
+                    val expected = (sensor + turn * sign + offset + 360) % 360
+                    sendStatus(0, Bundle().apply { putString("stream", "\nCamera $id: turn clockwise to $turn degrees, expect $expected\n") })
+                    await {
+                        val frame = service.nextFrame(sequence) ?: return@await false
+                        sequence = frame.sequence
+                        frame.rotation == expected && frame.jpeg.isNotEmpty()
+                    }
+                    assertEquals("Turning must not reopen the camera", initial, generation.getInt(service))
+                }
+                command(service, "live/stop")
+            }
+        } finally {
+            CameraService.stop(ctx)
+            runOnMainSync { activity.finish() }
+        }
+    }
+
     fun testContinuousMonitoringAndPlayableBoundedMotionClips() {
         val ctx = instrumentation.targetContext
         assertEquals("dev.homedroid.cameratest", ctx.packageName)

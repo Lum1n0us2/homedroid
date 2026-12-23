@@ -35,6 +35,12 @@ phone before release:
    and re-arm the service; verify saved settings, preview rotation, JPEG and MP4 orientation.
    Settings/storage drafts must survive polling. Watch the live canvas for blank frames while
    switching cameras, slowing the network and closing the view during frame decoding.
+   Rotate the camera phone into both landscape positions, upside down and back to portrait
+   with screen auto-rotate locked. Check front and rear cameras in Live view and All cameras,
+   including a remote phone. Each preview should follow only its source, without restarting.
+   Check that a flat phone retains the last stable angle, a manual offset applies once, and
+   the next photo and new manual/motion clips use the new angle. Existing MP4s keep their
+   start orientation.
 9. Start motion monitoring at 480p/5 FPS, then close/background the browser for longer than
    15 seconds. Stillness should create no files; move in view and verify a playable silent MP4
    beginning at a keyframe, followed by a stop after the quiet period. Continuous movement
@@ -45,3 +51,17 @@ phone before release:
     recording stops cleanly when active recordings consume all available space. Lower the
     quota while idle and during capture; unrelated files must survive. Download important
     footage before testing eviction on a real phone.
+
+### Optional sensor test
+
+With the separate camera test packages installed and granted the test permissions as in
+`tools/camera-hardware-test.ps1`, lock display rotation, hold the phone upright and run
+
+```sh
+adb shell am instrument -w -e turns true dev.homedroid.cameratest.test/dev.homedroid.CameraHardwareTest
+```
+
+Follow the clockwise angle prompts for each camera within 20 seconds. On the emulator,
+use `adb emu sensor set acceleration x:y:z` with `0:9.81:0`, `9.81:0:0`, `0:-9.81:0`,
+`-9.81:0:0` and `0:9.81:0` respectively. The test checks the orientation delivered alongside
+real preview frames and ensures that turning the phone does not reopen the camera.

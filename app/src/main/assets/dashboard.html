@@ -2322,7 +2322,7 @@ const DASH_ROWS = [
   ['15 FPS', '15 FPS', '15 إطارًا/ث', '15 к/с', "초당 15프레임"],
   ['30 FPS', '30 FPS', '30 إطارًا/ث', '30 к/с', "초당 30프레임"],
   ['Rotation', 'Rotação', 'التدوير', 'Поворот', "회전"],
-  ['Auto · sensor orientation', 'Automática · orientação do sensor', 'تلقائي · اتجاه المستشعر', 'Авто · ориентация датчика', "자동 · 센서 방향"],
+  ['Auto · follow phone orientation', 'Automática · acompanhar a orientação do celular', 'تلقائي · اتّباع اتجاه الهاتف', 'Авто · по ориентации телефона', "자동 · 휴대폰 방향에 맞춤"],
   ['Auto + 90°', 'Automática + 90°', 'تلقائي + 90°', 'Авто + 90°', "자동 + 90°"],
   ['Auto + 180°', 'Automática + 180°', 'تلقائي + 180°', 'Авто + 180°', "자동 + 180°"],
   ['Auto + 270°', 'Automática + 270°', 'تلقائي + 270°', 'Авто + 270°', "자동 + 270°"],
@@ -14108,7 +14108,7 @@ function cameraSettingsMarkup(c) {
   return `<form class="card pad ipcam-stack" data-camera-settings="${esc(c.id)}"><div class="ipcam-title">${esc(c.name)}</div>
     ${select('resolution', 'Resolution', [[240, '240p · smallest'], [480, '480p · low resource'], [720, '720p · HD'], [1080, '1080p · full HD']])}
     ${select('fps', 'Frame rate', [2, 5, 10, 15, 30].map(v => [v, v + ' FPS']))}
-    ${select('rotation', 'Rotation', [[0, 'Auto · sensor orientation'], [90, 'Auto + 90°'], [180, 'Auto + 180°'], [270, 'Auto + 270°']])}
+    ${select('rotation', 'Rotation', [[0, 'Auto · follow phone orientation'], [90, 'Auto + 90°'], [180, 'Auto + 180°'], [270, 'Auto + 270°']])}
     ${select('mode', 'Continuous monitoring mode', [['motion', 'Save video only when motion occurs'], ['watch', 'Always running · no automatic recording']])}
     <label class="field">Motion threshold (% of image changed)<input name="sensitivity" type="number" min="1" max="50" value="${s.sensitivity}" required></label>
     <label class="field">Stop after no motion for (seconds)<input name="quietSeconds" type="number" min="2" max="120" value="${s.quietSeconds}" required></label>
@@ -14198,12 +14198,20 @@ $('#liveActions').onclick = cameraButton;
 
 // Live view: the page asks the phone for the next JPEG frame as soon as it has shown one
 // (plain requests work in every browser, unlike MJPEG). The sensor's frames arrive sideways
-// on most phones, so the page rotates them by the camera's sensor orientation.
-const live = {id: null, gen: 0, controller: null};
+// on most phones. New servers send the final clockwise angle with the exact frame.
+// Older phones only supply the sensor angle and manual correction in camera status.
+function frameRotation(headers) {
+  const raw = headers.get('X-Frame-Rotation');
+  return /^(0|90|180|270)$/.test(raw) ? Number(raw) : null;
+}
+function cameraRotation(cam, angle) {
+  return angle ?? ((cam.rotation || 0) + (cam.settings?.rotation || 0)) % 360;
+}
+const live = {id: null, gen: 0, controller: null, rotation: null};
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function openLive(id) {
   const fresh = live.id !== id;
-  if (fresh) live.controller?.abort();
+  if (fresh) { live.controller?.abort(); live.rotation = null; }
   live.id = id; live.opened = Date.now();
   const gen = fresh ? ++live.gen : live.gen;
   api('camera/live/start', {method: 'POST', body: {id}}).then(s => {
@@ -14233,6 +14241,7 @@ async function liveLoop(gen) {
         if (live.gen !== gen || !live.id) return;
         if (img.width !== bitmap.width || img.height !== bitmap.height) { img.width = bitmap.width; img.height = bitmap.height; }
         img.getContext('2d').drawImage(bitmap, 0, 0);
+        live.rotation = frameRotation(res.headers);
       } finally { bitmap.close(); }
       $('#liveWait').classList.add('hidden');
       fitLive();
@@ -14241,7 +14250,7 @@ async function liveLoop(gen) {
 }
 function closeLive(tell = true) {
   const was = live.id;
-  live.id = null; live.gen++;
+  live.id = null; live.rotation = null; live.gen++;
   live.controller?.abort(); live.controller = null;
   const img = $('#liveImg');
   img.getContext('2d').clearRect(0, 0, img.width, img.height);
@@ -14253,7 +14262,7 @@ document.addEventListener('visibilitychange', () => { if (live.id && !document.h
 function fitLive() {
   const img = $('#liveImg'), w = img.width, h = img.height;
   if (!w || !h) return;
-  const cam = (cameraState.cameras || []).find(c => c.id === live.id) || {}, r = ((cam.rotation || 0) + (cam.settings?.rotation || 0)) % 360, side = r % 180 !== 0;
+  const cam = (cameraState.cameras || []).find(c => c.id === live.id) || {}, r = cameraRotation(cam, live.rotation), side = r % 180 !== 0;
   const [dw, dh] = side ? [h, w] : [w, h], box = $('#liveFrame');
   box.style.aspectRatio = `${dw} / ${dh}`;
   box.style.maxWidth = `calc(60vh * ${(dw / dh).toFixed(4)})`;
@@ -14268,7 +14277,7 @@ function renderLive(state) {
     if (state.live == null && Date.now() - live.opened > 5000) closeLive(false);
     return;
   }
-  if (state.live && state.live !== live.id) live.id = state.live;
+  if (state.live && state.live !== live.id) { live.id = state.live; live.rotation = null; }
   const cam = (state.cameras || []).find(c => c.id === live.id) || {id: live.id, name: 'Camera'};
   $('#liveName').textContent = cam.name;
   const rec = (state.recording || state.monitor?.recording) && (state.selected == null || state.selected === cam.id);
@@ -14361,7 +14370,7 @@ async function tileLoop(t, el) {
       } finally { bitmap.close(); }
       wait.classList.add('hidden');
       const cam = t.cameras.find(c => c.id === t.cam) || {};
-      fitCanvas(canvas, el.querySelector('.vf'), ((cam.rotation || 0) + (cam.settings?.rotation || 0)) % 360);
+      fitCanvas(canvas, el.querySelector('.vf'), cameraRotation(cam, frameRotation(res.headers)));
       await sleep(350);
     } catch (e) { if (t.controller.signal.aborted) return; await sleep(1500); }
   }
